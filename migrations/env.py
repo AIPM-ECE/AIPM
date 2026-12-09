@@ -2,10 +2,11 @@
 
 from logging.config import fileConfig
 
-from aipm_agents.config import Reglages
-from aipm_agents.db.modeles import Base
 from alembic import context
 from sqlalchemy import create_engine, pool
+
+from aipm_agents.config import Reglages
+from aipm_agents.db.modeles import Base
 
 config = context.config
 if config.config_file_name is not None:

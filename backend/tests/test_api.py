@@ -1,7 +1,8 @@
+from fastapi.testclient import TestClient
+
 from aipm_agents.llm import ModeleFactice
 from aipm_agents.schemas import Passage
 from aipm_backend.main import app, modele_langage, recherche
-from fastapi.testclient import TestClient
 
 
 class RechercheFixe:

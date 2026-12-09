@@ -3,13 +3,14 @@
 from functools import lru_cache
 from typing import Annotated
 
+from fastapi import Depends, FastAPI
+from pydantic import BaseModel, Field
+
 from aipm_agents.config import Reglages
 from aipm_agents.llm import ClientCompatibleOpenAI, ModeleLangage
 from aipm_agents.recherche import Recherche, RechercheVide
 from aipm_agents.reponse import repondre
 from aipm_agents.schemas import Reponse, Role
-from fastapi import Depends, FastAPI
-from pydantic import BaseModel, Field
 
 app = FastAPI(title="AIPM", version="0.1.0", description="Contrat : docs/CONTRAT_API.md")
 
