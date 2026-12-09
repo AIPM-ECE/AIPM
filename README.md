@@ -77,6 +77,7 @@ AIPM/
 ├── backend/           → FastAPI, authentification Entra ID, REST + WebSocket
 ├── agents/            → orchestrateur, RAG, garde-fous, modèle de réponse
 ├── ingestion/         → découpage et indexation des sources
+├── integration/       → Moodle (base de Boostcamp), LTI 1.3, format Boostcamp
 ├── eval/              → jeu de test des 60 questions (pytest)
 ├── infra/             → Docker Compose, configuration du VPS
 ├── docs/              → documentation de l'équipe
@@ -85,7 +86,17 @@ AIPM/
 
 ## Démarrage rapide
 
-> À compléter quand le code sera en place.
+Back-end Python, géré avec [uv](https://docs.astral.sh/uv/) (jamais `pip` ni `requirements.txt`) :
+
+```bash
+uv sync                                          # installe agents, backend et ingestion
+uv run pytest                                    # lance les tests
+uv run uvicorn aipm_backend.main:app --reload    # API sur http://localhost:8000/docs
+```
+
+Le contrat des routes est dans [docs/CONTRAT_API.md](docs/CONTRAT_API.md).
+
+Avec Docker (quand `infra/` sera prêt) :
 
 ```bash
 git clone https://github.com/AIPM-ECE/AIPM.git

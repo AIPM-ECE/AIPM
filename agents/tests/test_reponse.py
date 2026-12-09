@@ -1,0 +1,39 @@
+from aipm_agents.llm import ModeleFactice
+from aipm_agents.reponse import MESSAGE_REFUS, repondre
+from aipm_agents.schemas import Passage
+
+
+def passage(score: float, etiquette: str = "Bonne pratique générale") -> Passage:
+    return Passage(
+        document="GPM1 Module 3",
+        section="Planification",
+        texte="Le WBS découpe...",
+        score=score,
+        etiquette=etiquette,
+    )
+
+
+def test_refus_sans_passage():
+    llm = ModeleFactice()
+    reponse = repondre("Qu'est-ce qu'un WBS ?", "membre", [], llm, seuil=0.5)
+    assert reponse.refus and reponse.texte == MESSAGE_REFUS
+    assert llm.dernier_appel is None
+
+
+def test_refus_sous_le_seuil():
+    reponse = repondre("Météo ?", "membre", [passage(0.2)], ModeleFactice(), seuil=0.5)
+    assert reponse.refus
+
+
+def test_reponse_citee_et_etiquetee():
+    llm = ModeleFactice()
+    passages = [passage(0.8, "Règle ECE"), passage(0.6), passage(0.3)]
+    reponse = repondre("Qu'est-ce qu'un WBS ?", "chef_de_projet", passages, llm, seuil=0.5)
+
+    assert not reponse.refus
+    assert reponse.etiquette == "Règle ECE"
+    assert [c.numero for c in reponse.citations] == [1, 2]
+    systeme, utilisateur = llm.dernier_appel
+    assert "uniquement à partir des passages" in systeme
+    assert "[2] GPM1 Module 3" in utilisateur and "[3]" not in utilisateur
+    assert "le chef de projet" in utilisateur
