@@ -1,0 +1,29 @@
+[project]
+name = "aipm"
+version = "0.1.0"
+description = "AIPM : espace de gestion de projet guidé par l'IA (groupe M1 PBP G2.1, ECE)"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = ["aipm-agents", "aipm-backend", "aipm-ingestion"]
+
+[dependency-groups]
+dev = ["pytest>=8", "httpx>=0.27", "ruff>=0.6"]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["agents", "backend", "ingestion"]
+
+[tool.uv.sources]
+aipm-agents = { workspace = true }
+aipm-backend = { workspace = true }
+aipm-ingestion = { workspace = true }
+
+[tool.pytest.ini_options]
+testpaths = ["agents/tests", "backend/tests", "ingestion/tests"]
+addopts = "--import-mode=importlib"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"

@@ -1,0 +1,36 @@
+# Secrets : jamais dans Git (le dépôt est public)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Données et sources de cours (droit d'auteur) : sur le VPS, pas dans Git
+data/
+sources/
+*.sqlite
+*.db
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+dist/
+build/
+.coverage
+htmlcov/
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+
+# Éditeurs et système
+.idea/
+.vscode/
+.DS_Store

@@ -137,17 +137,17 @@ Format : `type(zone): description courte`
 | `chore` | Configuration, outils | `chore(infra): ajout de pgvector au compose` |
 | `style` | Mise en forme, design | `style(frontend): couleurs ECE` |
 
-Zones : `frontend`, `backend`, `agents`, `ingestion`, `eval`, `infra`, `docs`.
+Zones : `frontend`, `backend`, `agents`, `ingestion`, `integration`, `eval`, `infra`, `docs`.
 
 ### Où mettre son code
 
 | Dossier | Responsable principal |
 |---------|-----------------------|
 | `frontend/` | Varèse |
-| `backend/`, `agents/` | Elfried |
+| `backend/`, `agents/`, `ingestion/` | Elfried |
 | `infra/`, `.github/workflows/` | Jalil |
 | `eval/` et tests | Jessica |
-| `ingestion/` et modèles Boostcamp | Omar |
+| `integration/` (Moodle, LTI, format Boostcamp) | Omar |
 
 Chacun peut contribuer partout, mais prévenez le responsable du dossier pour éviter les conflits.
 
@@ -202,7 +202,7 @@ VS Code propose des boutons « Accept Current / Accept Incoming / Accept Both »
 |-------|---------|
 | Accès, droits, organisation GitHub | Jalil ou Elfried (Owners) |
 | VPS, Docker, CI/CD | Jalil |
-| DeepSeek, agents, modèle de réponse | Elfried |
+| DeepSeek, agents, modèle de réponse, ingestion et RAG | Elfried |
 | Interfaces, design | Varèse |
 | Tests, environnement d'intégration | Jessica |
 | Format et intégration Boostcamp | Omar |
