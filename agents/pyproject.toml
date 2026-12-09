@@ -3,7 +3,15 @@ name = "aipm-agents"
 version = "0.1.0"
 description = "Modèle de réponse, recherche RAG, garde-fous et client LLM (DeepSeek par défaut)"
 requires-python = ">=3.12"
-dependencies = ["openai>=1.40", "pydantic>=2.7", "pydantic-settings>=2.3"]
+dependencies = [
+    "alembic>=1.20.1",
+    "openai>=1.40",
+    "pgvector>=0.5.1",
+    "psycopg[binary]>=3.3.10",
+    "pydantic>=2.7",
+    "pydantic-settings>=2.3",
+    "sqlalchemy>=2.1.10",
+]
 
 [build-system]
 requires = ["hatchling"]
