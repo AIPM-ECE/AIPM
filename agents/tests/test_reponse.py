@@ -32,10 +32,11 @@ def test_reponse_citee_et_etiquetee():
 
     assert not reponse.refus
     assert reponse.etiquette == "Règle ECE"
-    assert [c.numero for c in reponse.citations] == [1, 2]
+    # sous le seuil mais choisi par la recherche : gardé
+    assert [c.numero for c in reponse.citations] == [1, 2, 3]
     systeme, utilisateur = llm.dernier_appel
     assert "uniquement à partir des passages" in systeme
-    assert "[2] GPM1 Module 3" in utilisateur and "[3]" not in utilisateur
+    assert "[3] GPM1 Module 3" in utilisateur
     assert "le chef de projet" in utilisateur
 
 

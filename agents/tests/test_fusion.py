@@ -35,3 +35,9 @@ def test_quota_selon_la_question():
     assert quota_de_modeles("Quel document remplir pour un changement ?", 2, 5) == 4
     assert quota_de_modeles("Où trouver le modèle de charte ?", 2, 5) == 4
     assert quota_de_modeles("Comment identifier les risques ?", 2, 5) == 2
+
+
+def test_cours_avant_modeles_sauf_demande_de_document():
+    modele = {1: True, 2: False}
+    assert fusionner([[1], [2]], k=2, est_modele=modele, k_modeles=1) == [2, 1]
+    assert fusionner([[1], [2]], k=2, est_modele=modele, k_modeles=1, modeles_dabord=True) == [1, 2]

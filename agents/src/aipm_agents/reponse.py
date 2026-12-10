@@ -29,7 +29,11 @@ def repondre(
             texte=MESSAGE_REFUS, citations=[], confiance=confiance, etiquette=None, refus=True
         )
 
-    retenus = [p for p in passages if p.score >= seuil]
+    # Le seuil décide seulement de répondre ou de refuser. Il ne trie pas les passages :
+    # les scores e5 des en-têtes de tableau sont gonflés (0,80) et ceux d'un vrai passage
+    # de cours parfois plus bas (0,77, mesuré le 10/12 sur le SPI) ; le classement de la
+    # recherche est plus fiable que le score brut.
+    retenus = passages
     numerotes = "\n\n".join(
         f"[{i}] {reference(p)}\n{p.texte}" for i, p in enumerate(retenus, start=1)
     )

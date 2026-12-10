@@ -57,10 +57,18 @@ def requete_mots_cles(question: str, seulement_sigles: bool = True) -> str:
 
 
 def fusionner(
-    classements: list[list[int]], k: int, est_modele: dict[int, bool], k_modeles: int
+    classements: list[list[int]],
+    k: int,
+    est_modele: dict[int, bool],
+    k_modeles: int,
+    modeles_dabord: bool = False,
 ) -> list[int]:
     """Fusion RRF de plusieurs classements, puis quota : au plus `k_modeles` modèles,
     le reste en cours et consignes (complété par l'autre groupe s'il en manque).
+
+    Les deux groupes sont cherchés à part : leurs points ne se comparent pas (le 1er
+    modèle et le 1er cours ont les mêmes). On les range donc par groupe, les cours
+    d'abord, sauf si la question demande un document (`modeles_dabord`).
 
     RRF : chaque chunk gagne 1 / (60 + rang) dans chaque classement où il apparaît.
     Un chunk premier par mots-clés mais absent par le sens peut donc remonter."""
@@ -75,7 +83,8 @@ def fusionner(
     choisis = modeles[:k_modeles] + autres[: k - k_modeles]
     reste = [i for i in ordre if i not in choisis]
     choisis += reste[: k - len(choisis)]
-    return sorted(choisis, key=points.__getitem__, reverse=True)
+    groupe = (lambda i: not est_modele[i]) if modeles_dabord else (lambda i: est_modele[i])
+    return sorted(choisis, key=lambda i: (groupe(i), -points[i]))
 
 
 class RecherchePgvector:
@@ -123,8 +132,7 @@ class RecherchePgvector:
             .where(visibles)
             .limit(self.CANDIDATS)
         )
-        par_sens = base.order_by(distance)
-        classements_sql = [par_sens]
+        classements_sql = [base.order_by(distance)]
         mots = (
             requete_mots_cles(question, seulement_sigles=self.mots_cles == "sigles")
             if self.mots_cles != "aucun"
@@ -137,18 +145,39 @@ class RecherchePgvector:
                     func.ts_rank_cd(m.Passage.texte_fts, tsquery).desc()
                 )
             )
+        # Candidats cherchés séparément dans les modèles et dans le reste : les modèles
+        # font deux tiers des chunks et, mélangés, ils prenaient presque tous les
+        # candidats (« C'est quoi le SPI ? » : 2 chunks de cours sur 20).
+        est_un_modele = m.Source.categorie == "modele"
+        classements_sql = [
+            requete.where(groupe)
+            for requete in classements_sql
+            for groupe in (est_un_modele, ~est_un_modele)
+        ]
 
         lignes = {}
         classements = []
+        premier_par_texte: dict[str, int] = {}
         with Session(self.base) as session:
             for requete in classements_sql:
-                resultats = session.execute(requete).all()
-                classements.append([ligne.id for ligne in resultats])
-                lignes.update({ligne.id: ligne for ligne in resultats})
+                classement = []
+                for ligne in session.execute(requete).all():
+                    # Même texte dans deux sources (Workbook PBP et GPM1) : un seul exemplaire
+                    ident = premier_par_texte.setdefault(ligne.texte, ligne.id)
+                    lignes.setdefault(ident, ligne)
+                    if ident not in classement:
+                        classement.append(ident)
+                classements.append(classement)
 
         est_modele = {i: ligne.categorie == "modele" for i, ligne in lignes.items()}
         k_modeles = quota_de_modeles(question, self.k_modeles, k)
-        retenus = fusionner(classements, k, est_modele, k_modeles)
+        retenus = fusionner(
+            classements,
+            k,
+            est_modele,
+            k_modeles,
+            modeles_dabord=bool(DEMANDE_DE_MODELE.search(question)),
+        )
         return [
             Passage(
                 document=lignes[i].titre,
