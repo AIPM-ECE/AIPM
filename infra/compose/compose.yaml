@@ -7,8 +7,8 @@
 #     cd infra/compose
 #     docker compose --env-file local.env -f compose.yaml -f compose.build.yaml up --build --wait
 #
-#   Jenkins (environnement éphémère par build) :
-#     docker compose -p aipm-ci-<n> -f compose.yaml --profile e2e up -d --wait
+#   CI GitHub Actions (environnement éphémère, job « integration ») :
+#     docker compose -p aipm-ci -f compose.yaml --profile e2e up -d --wait
 #
 # Les secrets sont générés ALÉATOIREMENT au démarrage (jamais réels), écrits en RAM (tmpfs)
 # et montés en lecture seule, chaque service ne voyant que son propre sous-dossier.
@@ -159,7 +159,7 @@ services:
     tmpfs: [/tmp]
 
   # ---------------------------------------------------------------------------
-  # Navigateur piloté par les tests Selenium (Jenkins, profil e2e).
+  # Navigateur piloté par les tests Selenium (CI, profil e2e).
   selenium:
     profiles: [e2e]
     image: ${SELENIUM_IMAGE:-selenium/standalone-chromium:latest}
