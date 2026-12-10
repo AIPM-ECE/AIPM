@@ -248,7 +248,8 @@ pipeline {
               img="aipm-${s}:\$IMAGE_TAG"
               user=\$(docker image inspect -f '{{.Config.User}}' "\$img")
               case "\$user" in ''|root|0|0:0) echo "ERREUR : \$img tourne en root"; exit 1;; esac
-              if docker image inspect -f '{{json .Config.Env}}' "\$img" | grep -Eiq '(_KEY|SECRET|PASSWORD|TOKEN)='; then
+              # GPG_KEY : empreinte PUBLIQUE de signature de Python, héritée de l'image officielle (pas un secret).
+              if docker image inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "\$img" | grep -v '^GPG_KEY=' | grep -Eiq '^[^=]*(KEY|SECRET|PASSWORD|TOKEN)='; then
                 echo "ERREUR : variable sensible dans l'ENV de \$img"; exit 1
               fi
             """

@@ -158,7 +158,8 @@ jobs:
           img=aipm-${{ matrix.service }}:ci
           user=$(docker image inspect -f '{{.Config.User}}' "$img")
           test "$user" = "10001:10001" || { echo "::error::l'image doit tourner en non-root (trouvé : '$user')"; exit 1; }
-          if docker image inspect -f '{{json .Config.Env}}' "$img" | grep -Eiq '(KEY|SECRET|PASSWORD|TOKEN)='; then
+          # GPG_KEY : empreinte PUBLIQUE de signature de Python, héritée de l'image officielle (pas un secret).
+          if docker image inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$img" | grep -v '^GPG_KEY=' | grep -Eiq '^[^=]*(KEY|SECRET|PASSWORD|TOKEN)='; then
             echo "::error::variable sensible détectée dans l'ENV de l'image"; exit 1
           fi
           docker image ls "$img" --format 'Taille de {{.Repository}}:{{.Tag}} : {{.Size}}' >> "$GITHUB_STEP_SUMMARY"
