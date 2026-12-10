@@ -1,0 +1,16 @@
+# cert-manager : certificats TLS Let's Encrypt automatiques pour chaque Ingress.
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: cert-manager
+  namespace: kube-system
+spec:
+  repo: https://charts.jetstack.io
+  chart: cert-manager
+  version: "{{ k3s_charts.cert_manager }}"
+  targetNamespace: cert-manager
+  valuesContent: |-
+    crds:
+      enabled: true
+    prometheus:
+      enabled: true
