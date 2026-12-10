@@ -6,88 +6,103 @@
 #   précises (S11, S12…) passent donc avant les entrées larges (S13 : tout un dossier) ;
 # - seuls les formats lus par l'ingestion comptent : pdf, docx, xlsx, txt
 #   (les anciens .doc / .xls sont convertis par LibreOffice, voir ingestion/README) ;
-# - avec plusieurs fichiers, le titre cité devient « titre : nom du fichier ».
+# - avec plusieurs fichiers, le titre cité devient « titre : nom du fichier » ;
+# - categorie : cours (connaissance), consigne (règles des rendus) ou modele (document à remplir).
 
 [[source]]
 ref = "S01"
 titre = "GPM1 PM Fundamentals, Syllabus v1.0"
 fichiers = ["GPM1/syllabus/*.pdf"]
 etiquette = "Règle ECE"
+categorie = "cours"
 
 [[source]]
 ref = "S02"
 titre = "PMF Module 1 : Project Context"
 fichiers = ["GPM1/handouts/*mod_1.pdf"]
 etiquette = "Règle ECE"
+categorie = "cours"
 
 [[source]]
 ref = "S03"
 titre = "PMF Module 2 : Initiation"
 fichiers = ["GPM1/handouts/*mod_2.pdf"]
 etiquette = "Règle ECE"
+categorie = "cours"
 
 [[source]]
 ref = "S04"
 titre = "PMF Module 3 : Requirements, Stakeholders & Communication"
 fichiers = ["GPM1/handouts/*mod_3.pdf"]
 etiquette = "Règle ECE"
+categorie = "cours"
 
 [[source]]
 ref = "S05"
 titre = "PMF Module 4 : Resources & Costs"
 fichiers = ["GPM1/handouts/*mod_4.pdf"]
 etiquette = "Règle ECE"
+categorie = "cours"
 
 [[source]]
 ref = "S06"
 titre = "PMF Module 5 : Risk, Communication, Quality"
 fichiers = ["GPM1/handouts/*mod_5.pdf"]
 etiquette = "Règle ECE"
+categorie = "cours"
 
 [[source]]
 ref = "S07"
 titre = "PMF Module 6 : Execution & Monitoring"
 fichiers = ["GPM1/handouts/*mod_6.pdf"]
 etiquette = "Règle ECE"
+categorie = "cours"
 
 [[source]]
 ref = "S08"
 titre = "PMF Module 7 : Change & Closing"
 fichiers = ["GPM1/handouts/*mod_7.pdf"]
 etiquette = "Règle ECE"
+categorie = "cours"
 
 [[source]]
 ref = "S09"
 titre = "Étude de cas ACME RainForest Project"
 fichiers = ["GPM1/acme/*.pdf"]
 etiquette = "Règle ECE"
+categorie = "cours"
 
 [[source]]
 ref = "S10"
 titre = "Consignes des rendus PBP"
 fichiers = ["PBP/consignes/*.txt"]
 etiquette = "Règle ECE"
+categorie = "consigne"
 
 [[source]]
 ref = "S11"
 titre = "Critical Thinking"
 fichiers = ["PBP/templates/CriticalThinking.pdf"]
 etiquette = "Règle ECE"
+categorie = "cours"
 
 [[source]]
 ref = "S12"
 titre = "Good Meetings Practice Document"
 fichiers = ["PBP/templates/GoodMeetingsPracticeDocument.docx"]
 etiquette = "Règle ECE"
+categorie = "cours"
 
 [[source]]
 ref = "S14"
 titre = "Modèle GPM1"
 fichiers = ["GPM1/templates/*.docx", "GPM1/templates/*.xlsx"]
 etiquette = "Règle ECE"
+categorie = "modele"
 
 [[source]]
 ref = "S13"
 titre = "Modèle PBP"
 fichiers = ["PBP/templates/*.docx", "PBP/templates/*.xlsx"]
 etiquette = "Règle ECE"
+categorie = "modele"

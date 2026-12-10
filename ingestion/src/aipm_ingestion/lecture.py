@@ -72,13 +72,15 @@ def lire_docx(chemin: Path) -> list[Bloc]:
         texte = nettoyer("\n".join(morceaux))
         if texte:
             blocs.append(Bloc(texte, section))
+        elif section:  # titre sans contenu (formulaire) : on le garde, c'est une rubrique
+            blocs.append(Bloc(section, section))
 
     for element in DocumentWord(chemin).iter_inner_content():
         if isinstance(element, Table):
             morceaux.append(_tableau_en_texte(element))
             continue
         style = element.style.name if element.style is not None else ""
-        if style.startswith(("Heading", "Titre", "Title")) and element.text.strip():
+        if style.startswith(("Heading", "Titre", "Title", "Level")) and element.text.strip():
             fermer()
             section, morceaux = " ".join(element.text.split()), []
         else:

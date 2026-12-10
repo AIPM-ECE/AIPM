@@ -12,13 +12,14 @@ from pgvector.sqlalchemy import Vector
 from sqlalchemy import JSON, CheckConstraint, Enum, ForeignKey, Index, String, Text, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
-from aipm_agents.schemas import Etiquette, Role
+from aipm_agents.schemas import Categorie, Etiquette, Role
 
 DIMENSION = 768  # taille des vecteurs de multilingual-e5-base
 
 # Valeurs autorisées, reprises des schémas de l'API pour ne pas les écrire deux fois
 ROLES = Enum(*get_args(Role), name="role", native_enum=False, create_constraint=True)
 ETIQUETTES = Enum(*get_args(Etiquette), name="etiquette", native_enum=False, create_constraint=True)
+CATEGORIES = Enum(*get_args(Categorie), name="categorie", native_enum=False, create_constraint=True)
 
 
 class Base(DeclarativeBase):
@@ -118,8 +119,12 @@ class Source(Base):
     titre: Mapped[str] = mapped_column(String(300))
     type: Mapped[str] = mapped_column(String(10))  # pdf, docx, xlsx
     etiquette: Mapped[str] = mapped_column(ETIQUETTES)
+    # server_default : les sources déjà en base reçoivent « cours » lors de la migration
+    categorie: Mapped[str] = mapped_column(CATEGORIES, server_default="cours")
     version: Mapped[str] = mapped_column(String(30), default="1.0")
-    empreinte: Mapped[str] = mapped_column(String(64), unique=True)  # SHA-256 du fichier
+    empreinte: Mapped[str] = mapped_column(
+        String(64), unique=True
+    )  # SHA-256 du texte extrait (voir l'ingestion)
     projet_id: Mapped[int | None] = mapped_column(ForeignKey("projets.id", ondelete="CASCADE"))
     ajoutee_le: Mapped[datetime] = mapped_column(server_default=func.now())
 

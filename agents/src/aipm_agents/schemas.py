@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 Role = Literal["membre", "chef_de_projet", "tuteur", "admin"]
 Etiquette = Literal["Règle ECE", "Bonne pratique générale"]
+Categorie = Literal["cours", "consigne", "modele"]
 
 
 class Passage(BaseModel):

@@ -17,7 +17,7 @@ from aipm_agents.db.modeles import Passage, Source
 from aipm_agents.vecteurs import Encodeur, EncodeurE5
 from aipm_ingestion.catalogue import Document, lister
 from aipm_ingestion.decoupage import decouper
-from aipm_ingestion.lecture import lire
+from aipm_ingestion.lecture import Bloc, lire
 
 # multilingual-e5-base lit 512 jetons au plus (environ 390 mots anglais) : au-delà, la fin est coupée
 TAILLE = 300
@@ -27,21 +27,57 @@ CHEVAUCHEMENT = 40
 MIN_MOTS = 15
 # À augmenter à chaque changement des règles de chunking : l'empreinte change,
 # et la prochaine indexation remplace automatiquement les anciens chunks.
-VERSION_CHUNKING = 2
+VERSION_CHUNKING = 4
+
+
+SECTION_CARTE = "Carte du modèle"
+
+
+def rubriques(blocs: list[Bloc]) -> list[str]:
+    """Les étiquettes courtes d'un modèle : titres de section et cellules du type
+    « Scope », « In Scope: », « Sponsor: ». C'est la structure attendue du document."""
+    vues: dict[str, str] = {}
+    candidats = [b.section for b in blocs if b.section]
+    candidats += [
+        cellule for b in blocs for ligne in b.texte.splitlines() for cellule in ligne.split(" | ")
+    ]
+    for c in candidats:
+        c = c.strip().rstrip(":").strip()
+        if 0 < len(c.split()) <= 5 and any(x.isalpha() for x in c) and not c.endswith("?"):
+            vues.setdefault(c.lower(), c)
+    return list(vues.values())[:30]
+
+
+def carte_du_modele(document: Document, blocs: list[Bloc]) -> str:
+    """Résumé d'un modèle : son nom et ses rubriques. Un modèle contient surtout des cases
+    vides ; sa carte permet de le trouver (« quel document pour suivre les changements ? »)
+    et servira au contrôle des livrables."""
+    carte = f"Modèle de document à remplir : {document.titre}."
+    trouvees = rubriques(blocs)
+    if trouvees:
+        carte += "\nRubriques : " + " ; ".join(trouvees) + "."
+    return carte
 
 
 def preparer(document: Document) -> tuple[str, list[tuple[str, int | None, str]]]:
     """Lit et découpe un document. Renvoie l'empreinte de son texte et ses passages
     (section, page, texte). L'empreinte porte sur le texte, pas sur le fichier :
-    une reconversion LibreOffice ne change rien, deux modèles identiques sont repérés."""
+    une reconversion LibreOffice ne change rien, deux modèles identiques sont repérés.
+    Un modèle reçoit en plus sa carte, en premier passage."""
+    blocs = lire(document.chemin)
     passages = [
         (bloc.section, bloc.page, morceau)
-        for bloc in lire(document.chemin)
+        for bloc in blocs
         for morceau in decouper(bloc.texte, TAILLE, CHEVAUCHEMENT)
         if len(morceau.split()) >= MIN_MOTS
     ]
-    texte = "\n".join(morceau for _, _, morceau in passages)
+    # L'empreinte porte sur tout le texte lu : ni la carte (qui contient le titre GPM1 ou
+    # PBP), ni le filtre des petits chunks (deux modèles presque vides auraient le même
+    # texte filtré, vide) ne doivent fausser la détection des doublons.
+    texte = "\n".join(f"{b.section}\n{b.texte}" for b in blocs)
     empreinte = hashlib.sha256(f"v{VERSION_CHUNKING}\n{texte}".encode()).hexdigest()
+    if document.categorie == "modele" and blocs:
+        passages.insert(0, (SECTION_CARTE, None, carte_du_modele(document, blocs)))
     return empreinte, passages
 
 
@@ -83,6 +119,7 @@ def indexer_document(session: Session, document: Document, encodeur: Encodeur) -
                 titre=document.titre,
                 type=document.chemin.suffix.lstrip(".").lower(),
                 etiquette=document.etiquette,
+                categorie=document.categorie,
                 empreinte=empreinte,
                 passages=[
                     Passage(section=section[:300], page=page, texte=texte, embedding=vecteur)

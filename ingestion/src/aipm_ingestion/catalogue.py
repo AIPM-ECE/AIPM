@@ -13,6 +13,7 @@ class Document:
     titre: str  # titre cité dans les réponses
     chemin: Path
     etiquette: str  # « Règle ECE » ou « Bonne pratique générale »
+    categorie: str = "cours"  # cours, consigne ou modele
 
 
 def lister(catalogue: Path, dossier: Path) -> tuple[list[Document], list[Path]]:
@@ -32,7 +33,9 @@ def lister(catalogue: Path, dossier: Path) -> tuple[list[Document], list[Path]]:
         )
         for f in trouves:
             titre = entree["titre"] if len(trouves) == 1 else f"{entree['titre']} : {f.stem}"
-            documents.append(Document(entree["ref"], titre, f, entree["etiquette"]))
+            documents.append(
+                Document(entree["ref"], titre, f, entree["etiquette"], entree["categorie"])
+            )
             deja_pris.add(f)
 
     oublies = sorted(

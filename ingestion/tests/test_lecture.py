@@ -61,3 +61,12 @@ def test_xlsx_une_feuille_un_bloc(tmp_path):
 def test_format_inconnu(tmp_path):
     with pytest.raises(ValueError):
         lire(tmp_path / "ancien.doc")
+
+
+def test_docx_titres_sans_contenu_gardes(tmp_path):
+    chemin = tmp_path / "formulaire.docx"
+    doc = DocumentWord()
+    for titre in ("Story:", "Steps:"):
+        doc.add_heading(titre, level=2)
+    doc.save(chemin)
+    assert [b.texte for b in lire(chemin)] == ["Story:", "Steps:"]
