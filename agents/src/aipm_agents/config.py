@@ -11,4 +11,5 @@ class Reglages(BaseSettings):
     llm_model: str = "deepseek-chat"
     llm_temperature: float = 0.0
     seuil_confiance: float = 0.5
+    modele_embedding: str = "intfloat/multilingual-e5-base"
     database_url: str = "postgresql+psycopg://aipm:aipm@localhost:5432/aipm"
