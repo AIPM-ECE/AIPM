@@ -34,3 +34,16 @@ out/
 .idea/
 .vscode/
 .DS_Store
+
+# CI/CD et exploitation
+rapports/
+.scannerwork/
+infra/jenkins/secrets/
+infra/ansible/.collections/
+infra/terraform/.terraform/
+infra/terraform/*.tfstate*
+infra/terraform/tfplan
+infra/terraform/terraform.tfvars
+requirements-audit.txt
+coverage.xml
+junit*.xml
