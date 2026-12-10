@@ -3,14 +3,3 @@ variable "environnements" {
   type        = list(string)
   default     = ["staging", "prod"]
 }
-
-variable "dockerhub_namespace" {
-  description = "Compte ou organisation Docker Hub qui héberge les images"
-  type        = string
-}
-
-variable "dockerhub_prive" {
-  description = "Dépôts privés (false : images publiques, sans aucun secret à l'intérieur)"
-  type        = bool
-  default     = false
-}

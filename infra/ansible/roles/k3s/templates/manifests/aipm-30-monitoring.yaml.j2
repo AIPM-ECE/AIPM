@@ -17,6 +17,9 @@ spec:
     kubeProxy: { enabled: false }
     alertmanager:
       alertmanagerSpec:
+        # Envoi par e-mail : infra/scripts/alertes-email.sh (sans lui, aucune alerte n'est envoyée).
+        useExistingSecret: true
+        configSecret: alertmanager-aipm
         retention: 120h
         resources: { requests: { memory: 64Mi }, limits: { memory: 128Mi } }
     grafana:
