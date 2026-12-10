@@ -112,19 +112,32 @@ def lire_xlsx(chemin: Path) -> list[Bloc]:
 
 
 def lire_txt(chemin: Path) -> list[Bloc]:
-    texte = nettoyer(chemin.read_text(encoding="utf-8", errors="replace"))
-    return [Bloc(texte)] if texte else []
+    """Un titre Markdown (« ### Assignment 2.1: Project Charter ») ouvre une nouvelle section :
+    chaque devoir des consignes devient son propre bloc, au lieu d'un seul gros texte."""
+    blocs, section, lignes = [], "", []
+    for ligne in chemin.read_text(encoding="utf-8", errors="replace").splitlines() + ["#"]:
+        if ligne.startswith("#"):
+            texte = nettoyer("\n".join(lignes))
+            if texte:
+                blocs.append(Bloc(texte, section))
+            section, lignes = ligne.lstrip("#").strip(), []
+        else:
+            lignes.append(ligne)
+    return blocs
 
 
-def retirer_repetitions(blocs: list[Bloc], seuil: int = 3) -> list[Bloc]:
-    """Retire les lignes présentes dans `seuil` blocs ou plus d'un même document :
-    en-têtes répétés sur chaque feuille Excel (« Project | Project title here | … »),
-    pieds de page des diapositives. Ce bruit rend les chunks proches de n'importe
-    quelle question. Les blocs devenus vides disparaissent."""
+def retirer_repetitions(blocs: list[Bloc], seuil: int = 3, part: float = 0.6) -> list[Bloc]:
+    """Retire les lignes présentes dans au moins `seuil` blocs ET au moins `part` des blocs
+    d'un même document : en-têtes répétés sur chaque feuille Excel (« Project | Project
+    title here | … »), pieds de page des diapositives. Ce bruit rend les chunks proches de
+    n'importe quelle question. La double condition protège une information répétée dans
+    quelques sections seulement (la convention de nommage, dans 3 devoirs sur 6).
+    Les blocs devenus vides disparaissent."""
     presences = Counter(ligne for b in blocs for ligne in set(b.texte.splitlines()))
+    limite = max(seuil, part * len(blocs))
     nettoyes = []
     for b in blocs:
-        lignes = [ligne for ligne in b.texte.splitlines() if presences[ligne] < seuil]
+        lignes = [ligne for ligne in b.texte.splitlines() if presences[ligne] < limite]
         if lignes:
             nettoyes.append(Bloc("\n".join(lignes), b.section, b.page))
     return nettoyes

@@ -27,7 +27,7 @@ CHEVAUCHEMENT = 40
 MIN_MOTS = 15
 # À augmenter à chaque changement des règles de chunking : l'empreinte change,
 # et la prochaine indexation remplace automatiquement les anciens chunks.
-VERSION_CHUNKING = 5
+VERSION_CHUNKING = 6
 
 
 SECTION_CARTE = "Carte du modèle"

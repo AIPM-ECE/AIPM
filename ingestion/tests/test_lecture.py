@@ -80,3 +80,24 @@ def test_lignes_repetees_retirees():
     blocs.append(Bloc(entete, "Vide"))
     nettoyes = retirer_repetitions(blocs)
     assert [b.texte for b in nettoyes] == ["Risk 0 | Owner", "Risk 1 | Owner", "Risk 2 | Owner"]
+
+
+def test_txt_decoupe_par_titres(tmp_path):
+    chemin = tmp_path / "consignes.txt"
+    chemin.write_text(
+        "### Assignment 1: Vision\nRendre le PDF.\n### Assignment 2.1: Charter\nDate."
+    )
+    blocs = lire(chemin)
+    assert [(b.section, b.texte) for b in blocs] == [
+        ("Assignment 1: Vision", "Rendre le PDF."),
+        ("Assignment 2.1: Charter", "Date."),
+    ]
+
+
+def test_information_repetee_dans_quelques_sections_gardee():
+    from aipm_ingestion.lecture import Bloc, retirer_repetitions
+
+    regle = "Filename convention = M1PBP26_<GroupID>_<DocumentName>_<Version>"
+    blocs = [Bloc(f"{regle}\nDevoir {i}") for i in range(3)]
+    blocs += [Bloc(f"Devoir {i}") for i in range(3, 6)]
+    assert all(regle in b.texte for b in retirer_repetitions(blocs)[:3])

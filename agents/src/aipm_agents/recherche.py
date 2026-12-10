@@ -31,12 +31,28 @@ _MOTS_VIDES = (
 )
 MOTS_VIDES = set(_MOTS_VIDES.split())
 RRF_K = 60  # constante habituelle de la fusion RRF
+# Une question qui cherche un document à remplir a droit à plus de modèles
+DEMANDE_DE_MODELE = re.compile(
+    r"\b(documents?|mod[eè]les?|templates?|formulaires?|remplir|fiches?|canevas)\b", re.IGNORECASE
+)
 
 
-def requete_mots_cles(question: str) -> str:
-    """« C'est quoi le SPI ? » → « spi » ; les mots sont reliés par OU (|)."""
-    mots = re.findall(r"\w+", question.lower())
-    gardes = dict.fromkeys(m for m in mots if len(m) > 1 and m not in MOTS_VIDES)
+def quota_de_modeles(question: str, par_defaut: int, k: int) -> int:
+    """« Quel document remplir pour… ? » : jusqu'à k - 1 modèles ; sinon `par_defaut`."""
+    return k - 1 if DEMANDE_DE_MODELE.search(question) else par_defaut
+
+
+def requete_mots_cles(question: str, seulement_sigles: bool = True) -> str:
+    """« C'est quoi le SPI ? » → « spi » ; les mots sont reliés par OU (|).
+
+    Par défaut, seuls les sigles et codes comptent (SPI, RACI, WBS, M1PBP26) : ils
+    s'écrivent pareil en français et en anglais. Les mots français ordinaires
+    (« projet », « document ») n'attrapent que nos rares sources en français et les
+    font remonter partout (mesuré le 10/12 : hit@5 de 3/5 à 2/5)."""
+    mots = re.findall(r"\w+", question)
+    if seulement_sigles:
+        mots = [m for m in mots if (m.isupper() and len(m) >= 2) or any(c.isdigit() for c in m)]
+    gardes = dict.fromkeys(m.lower() for m in mots if len(m) > 1 and m.lower() not in MOTS_VIDES)
     return " | ".join(gardes)
 
 
@@ -72,10 +88,17 @@ class RecherchePgvector:
 
     CANDIDATS = 20  # chunks retenus par chaque recherche avant la fusion
 
-    def __init__(self, base: Engine | Connection, encodeur: Encodeur, k_modeles: int = 2) -> None:
+    def __init__(
+        self,
+        base: Engine | Connection,
+        encodeur: Encodeur,
+        k_modeles: int = 2,
+        mots_cles: str = "sigles",  # "sigles", "tous" ou "aucun"
+    ) -> None:
         self.base = base
         self.encodeur = encodeur
         self.k_modeles = k_modeles
+        self.mots_cles = mots_cles
 
     def chercher(self, question: str, projet_id: str, role: Role, k: int = 5) -> list[Passage]:
         vecteur = self.encodeur.encoder_question(question)
@@ -102,7 +125,11 @@ class RecherchePgvector:
         )
         par_sens = base.order_by(distance)
         classements_sql = [par_sens]
-        mots = requete_mots_cles(question)
+        mots = (
+            requete_mots_cles(question, seulement_sigles=self.mots_cles == "sigles")
+            if self.mots_cles != "aucun"
+            else ""
+        )
         if mots:
             tsquery = func.to_tsquery("simple", mots)
             classements_sql.append(
@@ -120,7 +147,8 @@ class RecherchePgvector:
                 lignes.update({ligne.id: ligne for ligne in resultats})
 
         est_modele = {i: ligne.categorie == "modele" for i, ligne in lignes.items()}
-        retenus = fusionner(classements, k, est_modele, self.k_modeles)
+        k_modeles = quota_de_modeles(question, self.k_modeles, k)
+        retenus = fusionner(classements, k, est_modele, k_modeles)
         return [
             Passage(
                 document=lignes[i].titre,
