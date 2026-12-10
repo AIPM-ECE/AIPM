@@ -1,7 +1,10 @@
 """Tests de services : l'image de l'API, démarrée avec ses vraies dépendances (db, stockage,
 secrets rendus en RAM), respecte le contrat docs/CONTRAT_API.md."""
 
+import os
 import time
+
+import pytest
 
 ROLES = ["membre", "chef_de_projet", "tuteur", "admin"]
 
@@ -43,6 +46,17 @@ def test_ask_rejette_les_entrees_invalides(api):
 def test_pas_d_entete_serveur_qui_trahit_la_pile(api):
     entetes = {k.lower() for k in api.get("/health").headers}
     assert "server" not in entetes
+
+
+@pytest.mark.skipif(
+    not os.environ.get("API_URL", "").startswith("https://"),
+    reason="en-têtes ajoutés par Traefik : vérifiés sur le site déployé",
+)
+def test_entetes_de_securite(api):
+    entetes = api.get("/health").headers
+    assert entetes["x-content-type-options"] == "nosniff"
+    assert entetes["x-frame-options"] == "DENY"
+    assert "max-age=" in entetes["strict-transport-security"]
 
 
 def test_temps_de_reponse_sante(api):
