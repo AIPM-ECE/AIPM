@@ -70,3 +70,13 @@ def test_docx_titres_sans_contenu_gardes(tmp_path):
         doc.add_heading(titre, level=2)
     doc.save(chemin)
     assert [b.texte for b in lire(chemin)] == ["Story:", "Steps:"]
+
+
+def test_lignes_repetees_retirees():
+    from aipm_ingestion.lecture import Bloc, retirer_repetitions
+
+    entete = "Project | Project title here | Project # here"
+    blocs = [Bloc(f"{entete}\nRisk {i} | Owner", f"Feuille {i}") for i in range(3)]
+    blocs.append(Bloc(entete, "Vide"))
+    nettoyes = retirer_repetitions(blocs)
+    assert [b.texte for b in nettoyes] == ["Risk 0 | Owner", "Risk 1 | Owner", "Risk 2 | Owner"]

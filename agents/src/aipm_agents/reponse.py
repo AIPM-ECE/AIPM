@@ -10,6 +10,12 @@ MESSAGE_REFUS = (
 )
 
 
+def reference(p: Passage) -> str:
+    """« PMF Module 5 : Risk, Communication, Quality, Risk identification, p. 5 »"""
+    morceaux = [p.document, p.section, f"p. {p.page}" if p.page else ""]
+    return ", ".join(m for m in morceaux if m)
+
+
 def repondre(
     question: str,
     role: Role,
@@ -25,7 +31,7 @@ def repondre(
 
     retenus = [p for p in passages if p.score >= seuil]
     numerotes = "\n\n".join(
-        f"[{i}] {p.document}, {p.section}\n{p.texte}" for i, p in enumerate(retenus, start=1)
+        f"[{i}] {reference(p)}\n{p.texte}" for i, p in enumerate(retenus, start=1)
     )
     texte = llm.generer(SYSTEME, message_utilisateur(question, role, numerotes))
 
@@ -35,7 +41,7 @@ def repondre(
         else "Bonne pratique générale"
     )
     citations = [
-        Citation(numero=i, document=p.document, section=p.section)
+        Citation(numero=i, document=p.document, section=p.section, page=p.page)
         for i, p in enumerate(retenus, start=1)
     ]
     return Reponse(texte=texte, citations=citations, confiance=confiance, etiquette=etiquette)

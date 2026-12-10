@@ -17,7 +17,7 @@ from aipm_agents.db.modeles import Passage, Source
 from aipm_agents.vecteurs import Encodeur, EncodeurE5
 from aipm_ingestion.catalogue import Document, lister
 from aipm_ingestion.decoupage import decouper
-from aipm_ingestion.lecture import Bloc, lire
+from aipm_ingestion.lecture import Bloc, lire, retirer_repetitions
 
 # multilingual-e5-base lit 512 jetons au plus (environ 390 mots anglais) : au-delà, la fin est coupée
 TAILLE = 300
@@ -27,7 +27,7 @@ CHEVAUCHEMENT = 40
 MIN_MOTS = 15
 # À augmenter à chaque changement des règles de chunking : l'empreinte change,
 # et la prochaine indexation remplace automatiquement les anciens chunks.
-VERSION_CHUNKING = 4
+VERSION_CHUNKING = 5
 
 
 SECTION_CARTE = "Carte du modèle"
@@ -67,7 +67,7 @@ def preparer(document: Document) -> tuple[str, list[tuple[str, int | None, str]]
     blocs = lire(document.chemin)
     passages = [
         (bloc.section, bloc.page, morceau)
-        for bloc in blocs
+        for bloc in retirer_repetitions(blocs)
         for morceau in decouper(bloc.texte, TAILLE, CHEVAUCHEMENT)
         if len(morceau.split()) >= MIN_MOTS
     ]

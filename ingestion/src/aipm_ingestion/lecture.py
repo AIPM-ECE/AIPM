@@ -4,6 +4,7 @@ Chaque format a sa fonction ; `lire` choisit la bonne d'après l'extension.
 """
 
 import re
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -113,6 +114,20 @@ def lire_xlsx(chemin: Path) -> list[Bloc]:
 def lire_txt(chemin: Path) -> list[Bloc]:
     texte = nettoyer(chemin.read_text(encoding="utf-8", errors="replace"))
     return [Bloc(texte)] if texte else []
+
+
+def retirer_repetitions(blocs: list[Bloc], seuil: int = 3) -> list[Bloc]:
+    """Retire les lignes présentes dans `seuil` blocs ou plus d'un même document :
+    en-têtes répétés sur chaque feuille Excel (« Project | Project title here | … »),
+    pieds de page des diapositives. Ce bruit rend les chunks proches de n'importe
+    quelle question. Les blocs devenus vides disparaissent."""
+    presences = Counter(ligne for b in blocs for ligne in set(b.texte.splitlines()))
+    nettoyes = []
+    for b in blocs:
+        lignes = [ligne for ligne in b.texte.splitlines() if presences[ligne] < seuil]
+        if lignes:
+            nettoyes.append(Bloc("\n".join(lignes), b.section, b.page))
+    return nettoyes
 
 
 LECTEURS = {".pdf": lire_pdf, ".docx": lire_docx, ".xlsx": lire_xlsx, ".txt": lire_txt}

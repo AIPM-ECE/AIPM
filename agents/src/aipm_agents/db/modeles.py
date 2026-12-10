@@ -9,7 +9,18 @@ from datetime import datetime
 from typing import get_args
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import JSON, CheckConstraint, Enum, ForeignKey, Index, String, Text, func
+from sqlalchemy import (
+    JSON,
+    CheckConstraint,
+    Computed,
+    Enum,
+    ForeignKey,
+    Index,
+    String,
+    Text,
+    func,
+)
+from sqlalchemy.dialects.postgresql import TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from aipm_agents.schemas import Categorie, Etiquette, Role
@@ -146,6 +157,12 @@ class Passage(Base):
     page: Mapped[int | None]
     texte: Mapped[str] = mapped_column(Text)
     embedding: Mapped[list[float]] = mapped_column(Vector(DIMENSION))
+    # Mots du texte pour la recherche par mots-clés, calculés par PostgreSQL lui-même.
+    # Configuration « simple » : pas de racinisation, adaptée aux sigles (SPI, RACI, WBS)
+    # et à des sources en deux langues.
+    texte_fts: Mapped[str] = mapped_column(
+        TSVECTOR, Computed("to_tsvector('simple', texte)", persisted=True)
+    )
 
     source: Mapped[Source] = relationship(back_populates="passages")
 
@@ -157,4 +174,6 @@ class Passage(Base):
             postgresql_using="hnsw",
             postgresql_ops={"embedding": "vector_cosine_ops"},
         ),
+        # Index GIN : retrouve vite les passages qui contiennent un mot
+        Index("ix_passages_texte_fts", "texte_fts", postgresql_using="gin"),
     )

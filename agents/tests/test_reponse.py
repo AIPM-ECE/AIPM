@@ -1,5 +1,5 @@
 from aipm_agents.llm import ModeleFactice
-from aipm_agents.reponse import MESSAGE_REFUS, repondre
+from aipm_agents.reponse import MESSAGE_REFUS, reference, repondre
 from aipm_agents.schemas import Passage
 
 
@@ -37,3 +37,11 @@ def test_reponse_citee_et_etiquetee():
     assert "uniquement à partir des passages" in systeme
     assert "[2] GPM1 Module 3" in utilisateur and "[3]" not in utilisateur
     assert "le chef de projet" in utilisateur
+
+
+def test_reference_avec_page():
+    p = Passage(
+        document="PMF Module 5", section="Risk identification", texte="...", score=0.9, page=5
+    )
+    assert reference(p) == "PMF Module 5, Risk identification, p. 5"
+    assert reference(p.model_copy(update={"section": "", "page": None})) == "PMF Module 5"
