@@ -93,3 +93,16 @@
   register: k3s_grafana
   changed_when: "'cree' in k3s_grafana.stdout"
   no_log: true
+
+- name: Configuration initiale d'Alertmanager (sans envoi, jusqu'à alertes-email.sh)
+  ansible.builtin.shell: |
+    set -o pipefail
+    if ! /usr/local/bin/k3s kubectl -n monitoring get secret alertmanager-aipm >/dev/null 2>&1; then
+      printf 'route: { receiver: silence }\nreceivers: [{ name: silence }]\n' |
+        /usr/local/bin/k3s kubectl -n monitoring create secret generic alertmanager-aipm \
+          --from-file=alertmanager.yaml=/dev/stdin
+    fi
+  args:
+    executable: /bin/bash
+  register: k3s_alertmanager
+  changed_when: "'created' in k3s_alertmanager.stdout"

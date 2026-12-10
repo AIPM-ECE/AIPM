@@ -1,19 +1,19 @@
-# Identité de Jenkins dans le cluster : droits limités aux namespaces aipm-staging et aipm-prod.
-# Le jeton est copié UNE fois dans Vault (kv/ci/kubernetes) par un Owner, puis lu par Jenkins.
+# Identité de GitHub Actions dans le cluster : droits limités aux namespaces aipm-staging et aipm-prod.
+# Le jeton est copié UNE fois par un Owner dans les environnements GitHub (secret KUBE_TOKEN).
 apiVersion: v1
 kind: ServiceAccount
 metadata:
-  name: jenkins-deployer
+  name: github-deployer
   namespace: aipm-cicd
 automountServiceAccountToken: false
 ---
 apiVersion: v1
 kind: Secret
 metadata:
-  name: jenkins-deployer-token
+  name: github-deployer-token
   namespace: aipm-cicd
   annotations:
-    kubernetes.io/service-account.name: jenkins-deployer
+    kubernetes.io/service-account.name: github-deployer
 type: kubernetes.io/service-account-token
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -43,19 +43,19 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: jenkins-deployer-noeuds
+  name: github-deployer-noeuds
 roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: aipm-lecture-noeuds }
 subjects:
-  - { kind: ServiceAccount, name: jenkins-deployer, namespace: aipm-cicd }
+  - { kind: ServiceAccount, name: github-deployer, namespace: aipm-cicd }
 {% for ns in ['aipm-staging', 'aipm-prod'] %}
 ---
 # Le ClusterRole n'est lié QUE dans ce namespace (RoleBinding) : aucun droit ailleurs.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: jenkins-deployer
+  name: github-deployer
   namespace: {{ ns }}
 roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: aipm-deployer }
 subjects:
-  - { kind: ServiceAccount, name: jenkins-deployer, namespace: aipm-cicd }
+  - { kind: ServiceAccount, name: github-deployer, namespace: aipm-cicd }
 {% endfor %}

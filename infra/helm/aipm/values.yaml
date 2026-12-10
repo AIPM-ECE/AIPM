@@ -1,6 +1,6 @@
 # =============================================================================
 # Valeurs par défaut du chart AIPM. Surchargées par values-staging.yaml / values-prod.yaml,
-# puis par la release produite par Jenkins (références d'images PAR DIGEST).
+# puis par la release produite par GitHub Actions (références d'images PAR DIGEST).
 # Aucune valeur secrète ici : les secrets sont injectés par Vault à l'exécution.
 # =============================================================================
 
@@ -24,8 +24,8 @@ ingress:
 
 api:
   image:
-    repository: docker.io/dajbinary/aipm-api
-    digest: ""          # fourni par Jenkins (sha256:...)
+    repository: ghcr.io/aipm-ece/aipm-api
+    digest: ""          # fourni par le workflow CD (sha256:...)
     tag: ""             # repli si pas de digest (déconseillé)
   replicas: 2
   autoscaling:
@@ -45,7 +45,7 @@ api:
 frontend:
   enabled: false        # activé dès que frontend/ contient l'application Next.js
   image:
-    repository: docker.io/dajbinary/aipm-frontend
+    repository: ghcr.io/aipm-ece/aipm-frontend
     digest: ""
     tag: ""
   replicas: 2
@@ -55,10 +55,10 @@ frontend:
 
 ingestion:
   image:
-    repository: docker.io/dajbinary/aipm-ingestion
+    repository: ghcr.io/aipm-ece/aipm-ingestion
     digest: ""
     tag: ""
-  # Tâche suspendue : lancée à la demande (pipeline d'exploitation, action « ingestion »).
+  # Tâche suspendue : lancée à la demande (workflow Exploitation, action « ingestion »).
   planning: "0 4 * * 0"
   suspendue: true
   stockageSources: 5Gi

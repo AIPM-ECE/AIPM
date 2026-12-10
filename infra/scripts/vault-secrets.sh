@@ -1,18 +1,17 @@
 #!/bin/sh
 # =============================================================================
-# Saisie initiale (ou rotation) des VALEURS secrètes dans Vault. POSIX sh : se lance dans
-# l'image officielle de Vault, depuis Docker Desktop, sans rien installer :
+# Saisie initiale (ou rotation) des VALEURS secrètes de l'application dans Vault. POSIX sh : se
+# lance DANS le pod Vault, qui n'est pas exposé sur Internet (poste avec kubectl) :
 #
-#   docker run --rm -it -e VAULT_ADDR=https://vault.<domaine> -e VAULT_TOKEN \
-#     -v "${PWD}:/w" hashicorp/vault:2.2.2 sh /w/infra/scripts/vault-secrets.sh
+#   kubectl -n vault exec -i vault-0 -- sh -c 'cat > /tmp/s.sh' < infra/scripts/vault-secrets.sh
+#   kubectl -n vault exec -it vault-0 -- sh /tmp/s.sh
 #
 # Les mots de passe internes (PostgreSQL, stockage objets) sont GÉNÉRÉS ici et ne
-# sont jamais affichés ; les clés externes (DeepSeek, Entra ID, Docker Hub...) sont saisies
+# sont jamais affichés ; les clés externes (DeepSeek, Entra ID) sont saisies
 # masquées. Rien n'est écrit sur disque.
 # =============================================================================
 set -eu
-: "${VAULT_ADDR:?VAULT_ADDR manquant}"
-: "${VAULT_TOKEN:?VAULT_TOKEN manquant (jeton root du bootstrap ou compte owner)}"
+export VAULT_ADDR="${VAULT_ADDR:-http://127.0.0.1:8200}"
 
 alea() { tr -dc 'A-Za-z0-9' </dev/urandom | head -c "${1:-32}"; }
 saisir() {  # $1 = libellé ; lecture masquée
@@ -20,12 +19,8 @@ saisir() {  # $1 = libellé ; lecture masquée
   stty -echo 2>/dev/null || true; read -r v; stty echo 2>/dev/null || true; printf '\n' >&2
   printf '%s' "$v"
 }
-saisir_bloc() {  # $1 = libellé ; plusieurs lignes, terminées par une ligne FIN
-  echo "$1 : coller le contenu, puis une ligne contenant uniquement FIN" >&2
-  b=""; while IFS= read -r l; do [ "$l" = "FIN" ] && break; b="$b$l
-"; done
-  printf '%s' "$b"
-}
+[ -n "${VAULT_TOKEN:-}" ] || VAULT_TOKEN="$(saisir 'Jeton Vault (root au premier lancement, sinon celui d un Owner)')"
+export VAULT_TOKEN
 existe() { vault kv get -mount=kv "$1" >/dev/null 2>&1; }
 
 for env in staging prod; do
@@ -44,25 +39,5 @@ for env in staging prod; do
   fi
 done
 
-echo "== Chaîne CI/CD"
-existe ci/dockerhub || vault kv put -mount=kv ci/dockerhub \
-  username="$(saisir 'Utilisateur Docker Hub')" token="$(saisir 'Jeton PAT Docker Hub (Read, Write, Delete)')" >/dev/null
-existe ci/sonar || vault kv put -mount=kv ci/sonar token="$(saisir 'Jeton SonarQube (My Account > Security)')" >/dev/null
-existe ci/github || vault kv put -mount=kv ci/github \
-  username="$(saisir 'Compte GitHub (lecture)')" token="$(saisir 'PAT GitHub fine-grained, lecture seule')" >/dev/null
-if ! existe ci/ssh; then
-  cle="$(saisir_bloc 'Clé privée SSH de déploiement')"
-  hotes="$(saisir 'Ligne known_hosts du VPS (ssh-keyscan -t ed25519 <ip>, vérifiée)')"
-  vault kv put -mount=kv ci/ssh private_key="$cle" known_hosts="$hotes" >/dev/null
-fi
-
-if ! existe ci/kubernetes; then
-  # Sur le VPS :  k3s kubectl -n aipm-cicd get secret jenkins-deployer-token -o jsonpath='{.data.token}' | base64 -d
-  #               k3s kubectl -n aipm-cicd get secret jenkins-deployer-token -o jsonpath='{.data.ca\.crt}' | base64 -d
-  jeton="$(saisir 'Jeton du ServiceAccount jenkins-deployer')"
-  ac="$(saisir_bloc "Certificat de l'autorité du cluster (PEM)")"
-  vault kv put -mount=kv ci/kubernetes token="$jeton" ca_crt="$ac" >/dev/null
-fi
-
 echo "Terminé. Contrôle (noms uniquement) :"
-vault kv list -mount=kv aipm/prod; vault kv list -mount=kv ci
+vault kv list -mount=kv aipm/prod

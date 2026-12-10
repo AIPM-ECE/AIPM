@@ -1,4 +1,4 @@
-# Règles hadolint du dépôt (lint des Dockerfile en CI et dans Jenkins).
+# Règles hadolint du dépôt (lint des Dockerfile en CI).
 failure-threshold: warning
 ignored:
   - DL3008   # apt : on n'installe rien, on applique seulement les mises à jour de sécurité

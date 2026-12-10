@@ -6,9 +6,9 @@ collectés par un simple `uv run pytest` (variables d'environnement requises).
 
 | Dossier | Quoi | Lancé par |
 |---|---|---|
-| `services/` | Contrat HTTP de l'API (santé, `/ask`, validation, en-têtes, temps de réponse) | Jenkins, étape « Tests de services » ; smoke tests après déploiement |
-| `e2e/` | Parcours navigateur avec Selenium (Swagger UI aujourd'hui, interface Next.js dès qu'elle existe) | Jenkins, étape « Tests E2E » |
-| `securite/` | Règles du scan dynamique OWASP ZAP | Jenkins, étape « DAST » |
+| `services/` | Contrat HTTP de l'API (santé, `/ask`, validation, en-têtes, temps de réponse) | CI, job « Intégration » ; smoke tests après déploiement |
+| `e2e/` | Parcours navigateur avec Selenium (Swagger UI aujourd'hui, interface Next.js dès qu'elle existe) | CI, job « Intégration » |
+| `securite/` | Règles du scan dynamique OWASP ZAP | CI, job « Intégration » |
 
 En local (pile lancée avec `infra/compose/compose.build.yaml`) :
 
