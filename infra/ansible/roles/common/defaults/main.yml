@@ -1,0 +1,13 @@
+---
+common_swap_taille_mo: 2048
+common_paquets:
+  - ca-certificates
+  - curl
+  - gnupg
+  - jq
+  - htop
+  - unattended-upgrades
+  - apt-listchanges
+  - fail2ban
+  - ufw
+  - rsync

@@ -1,0 +1,20 @@
+---
+# ---------------------------------------------------------------------------
+# Paramètres NON secrets de l'exploitation. Les secrets sont dans Vault, jamais ici.
+# ---------------------------------------------------------------------------
+aipm_domaine: aipm.example.fr          # à remplacer par le domaine réel
+aipm_acme_email: dajbinary@users.noreply.github.com
+aipm_timezone: Europe/Paris
+
+# Comptes autorisés en SSH (clés publiques uniquement).
+aipm_admins:
+  - nom: deploy
+    cle_publique: "{{ lookup('ansible.builtin.env', 'AIPM_DEPLOY_PUBKEY', default='ssh-ed25519 AAAA_A_REMPLACER deploy@jenkins') }}"
+
+# Kubernetes (K3s) et composants de la plateforme, versions épinglées.
+k3s_version: v1.37.3+k3s1
+k3s_charts:
+  cert_manager: v1.21.3
+  vault: 0.35.0
+  kube_prometheus_stack: 94.6.0
+k3s_vault_image: hashicorp/vault:2.2.2

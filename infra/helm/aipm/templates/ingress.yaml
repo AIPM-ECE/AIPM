@@ -1,0 +1,95 @@
+{{- $ns := .Release.Namespace }}
+{{- $mw := printf "%s-aipm-entetes@kubernetescrd,%s-aipm-limite@kubernetescrd" $ns $ns }}
+# Middlewares Traefik (CRD traefik.io, fournie par le Traefik intégré à K3s).
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: aipm-entetes
+  labels:
+    {{- include "aipm.labels" . | nindent 4 }}
+spec:
+  headers:
+    stsSeconds: 63072000
+    stsIncludeSubdomains: true
+    contentTypeNosniff: true
+    frameDeny: true
+    referrerPolicy: strict-origin-when-cross-origin
+    permissionsPolicy: "camera=(), microphone=(), geolocation=()"
+    customResponseHeaders:
+      Server: ""
+      X-Powered-By: ""
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: aipm-limite
+  labels:
+    {{- include "aipm.labels" . | nindent 4 }}
+spec:
+  rateLimit:
+    average: {{ .Values.ingress.limiteDebit.moyenne }}
+    burst: {{ .Values.ingress.limiteDebit.rafale }}
+    period: 1s
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: aipm-api-prefixe
+  labels:
+    {{- include "aipm.labels" . | nindent 4 }}
+spec:
+  stripPrefix:
+    prefixes: ["/api"]
+---
+# /api/... -> FastAPI (préfixe retiré, UVICORN_ROOT_PATH=/api pour la doc interactive)
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: aipm-api
+  labels:
+    {{- include "aipm.labels" . | nindent 4 }}
+  annotations:
+    cert-manager.io/cluster-issuer: {{ .Values.ingress.clusterIssuer }}
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    traefik.ingress.kubernetes.io/router.middlewares: {{ printf "%s,%s-aipm-api-prefixe@kubernetescrd" $mw $ns | quote }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  tls:
+    - hosts: [{{ .Values.domaine | quote }}]
+      secretName: aipm-tls
+  rules:
+    - host: {{ .Values.domaine | quote }}
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service: { name: aipm-api, port: { name: http } }
+{{- if .Values.frontend.enabled }}
+---
+# Même certificat (aipm-tls) que l'Ingress de l'API, qui est seul à le demander à cert-manager.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: aipm-frontend
+  labels:
+    {{- include "aipm.labels" . | nindent 4 }}
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    traefik.ingress.kubernetes.io/router.middlewares: {{ $mw | quote }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  tls:
+    - hosts: [{{ .Values.domaine | quote }}]
+      secretName: aipm-tls
+  rules:
+    - host: {{ .Values.domaine | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: aipm-frontend, port: { name: http } }
+{{- end }}

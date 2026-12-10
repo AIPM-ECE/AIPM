@@ -1,0 +1,100 @@
+# =============================================================================
+# Chaîne CI/CD locale sur Docker Desktop : Jenkins + démon Docker isolé (dind) + SonarQube.
+#
+#   cd infra/jenkins
+#   ./init-secrets.ps1          (Windows)  ou  ./init-secrets.sh  (macOS/Linux/WSL)
+#   docker compose up -d --build
+#   -> Jenkins   http://localhost:8080   (admin / mot de passe généré dans secrets/)
+#   -> SonarQube http://localhost:9000
+#
+# Pourquoi dind (recommandation de la doc Jenkins) : les builds n'ont pas accès au Docker de
+# l'hôte, et le volume jenkins-data est monté au même chemin des deux côtés (bind mounts OK).
+# =============================================================================
+name: aipm-cicd
+
+networks:
+  ci:
+
+volumes:
+  jenkins-data:
+  jenkins-docker-certs:
+  dind-data:
+  sonar-data:
+  sonar-extensions:
+  sonar-logs:
+  sonar-db:
+
+secrets:
+  jenkins_admin_password: { file: ./secrets/jenkins_admin_password }
+  vault_role_id:          { file: ./secrets/vault_role_id }
+  vault_secret_id:        { file: ./secrets/vault_secret_id }
+  sonar_db_password:      { file: ./secrets/sonar_db_password }
+
+services:
+  docker:
+    image: docker:29-dind
+    privileged: true                 # requis par dind ; confiné au démon des builds
+    restart: unless-stopped
+    environment:
+      DOCKER_TLS_CERTDIR: /certs
+    volumes:
+      - jenkins-docker-certs:/certs/client
+      - jenkins-data:/var/jenkins_home
+      - dind-data:/var/lib/docker
+    networks:
+      ci: { aliases: [docker] }
+    command: ["--storage-driver", "overlay2"]
+
+  jenkins:
+    build: .
+    image: aipm-jenkins:local
+    restart: unless-stopped
+    depends_on: [docker]
+    environment:
+      DOCKER_HOST: tcp://docker:2376
+      DOCKER_CERT_PATH: /certs/client
+      DOCKER_TLS_VERIFY: "1"
+      JENKINS_URL_PUBLIQUE: http://localhost:8080/
+      AIPM_VAULT_ADDR: ${AIPM_VAULT_ADDR:-https://vault.aipm.example.fr}
+      AIPM_VPS_HOST: ${AIPM_VPS_HOST:-203.0.113.10}
+    secrets: [jenkins_admin_password, vault_role_id, vault_secret_id]
+    volumes:
+      - jenkins-data:/var/jenkins_home
+      - jenkins-docker-certs:/certs/client:ro
+      - ./casc.yaml:/var/jenkins_home/casc.yaml:ro
+    ports:
+      - "127.0.0.1:8080:8080"
+    networks: [ci]
+
+  sonar-db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: sonar
+      POSTGRES_DB: sonar
+      POSTGRES_PASSWORD_FILE: /run/secrets/sonar_db_password
+    secrets: [sonar_db_password]
+    volumes: [sonar-db:/var/lib/postgresql/data]
+    networks: [ci]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sonar"]
+      interval: 5s
+      retries: 20
+
+  sonarqube:
+    image: sonarqube:community
+    restart: unless-stopped
+    depends_on:
+      sonar-db: { condition: service_healthy }
+    entrypoint: ["sh", "-c", "export SONAR_JDBC_PASSWORD=\"$$(cat /run/secrets/sonar_db_password)\"; exec /opt/sonarqube/docker/entrypoint.sh"]
+    environment:
+      SONAR_JDBC_URL: jdbc:postgresql://sonar-db:5432/sonar
+      SONAR_JDBC_USERNAME: sonar
+    secrets: [sonar_db_password]
+    volumes:
+      - sonar-data:/opt/sonarqube/data
+      - sonar-extensions:/opt/sonarqube/extensions
+      - sonar-logs:/opt/sonarqube/logs
+    ports:
+      - "127.0.0.1:9000:9000"
+    networks: [ci]

@@ -1,0 +1,87 @@
+---
+- name: Refuser une clé SSH d'exemple (éviterait de se verrouiller hors du VPS)
+  ansible.builtin.assert:
+    that:
+      - item.cle_publique is match('^(ssh-ed25519|ecdsa-sha2-nistp256|ssh-rsa) [A-Za-z0-9+/=]{60,}')
+      - "'A_REMPLACER' not in item.cle_publique"
+    fail_msg: "Clé publique invalide pour {{ item.nom }} : définir AIPM_DEPLOY_PUBKEY ou group_vars/all.yml."
+  loop: "{{ aipm_admins }}"
+  loop_control: { label: "{{ item.nom }}" }
+
+- name: Créer les comptes d'administration
+  ansible.builtin.user:
+    name: "{{ item.nom }}"
+    shell: /bin/bash
+    groups: [sudo]
+    append: true
+  loop: "{{ aipm_admins }}"
+  loop_control: { label: "{{ item.nom }}" }
+
+- name: Déposer les clés SSH autorisées (exclusives)
+  ansible.posix.authorized_key:
+    user: "{{ item.nom }}"
+    key: "{{ item.cle_publique }}"
+    exclusive: true
+  loop: "{{ aipm_admins }}"
+  loop_control: { label: "{{ item.nom }}" }
+
+- name: Sudo sans mot de passe pour l'automatisation (clé SSH obligatoire)
+  ansible.builtin.copy:
+    dest: "/etc/sudoers.d/90-{{ item.nom }}"
+    content: "{{ item.nom }} ALL=(ALL) NOPASSWD:ALL\n"
+    mode: "0440"
+    validate: visudo -cf %s
+  loop: "{{ aipm_admins }}"
+  loop_control: { label: "{{ item.nom }}" }
+
+- name: Durcir le serveur SSH
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/10-aipm.conf
+    content: |
+      PermitRootLogin no
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PubkeyAuthentication yes
+      MaxAuthTries 3
+      LoginGraceTime 30
+      X11Forwarding no
+      AllowAgentForwarding no
+      AllowUsers {{ aipm_admins | map(attribute='nom') | join(' ') }}
+    mode: "0644"
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Recharger sshd
+
+- name: Pare-feu - politique par défaut
+  community.general.ufw:
+    direction: "{{ item.direction }}"
+    default: "{{ item.politique }}"
+  loop:
+    - { direction: incoming, politique: deny }
+    - { direction: outgoing, politique: allow }
+
+- name: Pare-feu - SSH (limité contre la force brute), HTTP, HTTPS
+  community.general.ufw:
+    rule: "{{ item.regle }}"
+    port: "{{ item.port }}"
+    proto: tcp
+  loop:
+    - { regle: limit, port: "22" }
+    - { regle: allow, port: "80" }
+    - { regle: allow, port: "443" }
+
+- name: Activer le pare-feu
+  community.general.ufw:
+    state: enabled
+
+- name: Fail2ban - prison SSH
+  ansible.builtin.copy:
+    dest: /etc/fail2ban/jail.d/aipm.local
+    content: |
+      [sshd]
+      enabled  = true
+      backend  = systemd
+      maxretry = 4
+      findtime = 10m
+      bantime  = 1h
+    mode: "0644"
+  notify: Redémarrer fail2ban

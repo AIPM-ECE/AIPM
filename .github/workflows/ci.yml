@@ -1,4 +1,23 @@
-# Intégration continue : tests et style du code Python à chaque pull request.
+# =============================================================================
+# Intégration continue AIPM (GitHub Actions)
+#
+# Rôle : valider CHAQUE pull request et chaque push sur develop/main, vite et sans aucun secret.
+# Le déploiement (CD) n'est PAS ici : il est fait par Jenkins (voir Jenkinsfile), qui reprend
+# ces contrôles puis construit, scanne, publie sur Docker Hub et déploie sur Kubernetes (K3s).
+#
+# Jobs (en parallèle), tous requis par le job final « ci-ok » (seul check à exiger dans la
+# règle de protection de main et develop) :
+#   python     ruff (lint + format), pytest + couverture, export de la couverture pour Sonar
+#   securite   gitleaks (secrets dans l'historique), pip-audit (CVE des dépendances), bandit (SAST)
+#   images     hadolint, build des images (sans push), scan Trivy -> onglet Security de GitHub
+#   iac        helm lint + kubeconform (K8s 1.37), compose, terraform fmt/validate, ansible-lint
+#   frontend   lint + build Next.js (sauté tant que frontend/package.json n'existe pas)
+#
+# Sécurité de la chaîne d'approvisionnement :
+#   - actions épinglées par SHA de commit (cf. compromission de trivy-action en mars 2026) ;
+#   - permissions minimales par défaut, aucun `pull_request_target` ;
+#   - mises à jour des SHA proposées par Dependabot (.github/dependabot.yml).
+# =============================================================================
 name: CI
 
 on:
@@ -6,16 +25,273 @@ on:
     branches: [develop, main]
   push:
     branches: [develop, main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  UV_FROZEN: "1"
+  PYTHON_PACKAGES: agents/src backend/src ingestion/src
 
 jobs:
+  # ---------------------------------------------------------------------------
   python:
-    runs-on: ubuntu-latest
+    name: Python · lint, format, tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
-      - run: uv sync --locked
-      - run: uv run ruff check .
-      - run: uv run ruff format --check .
-      - run: uv run pytest -q
+
+      - name: Installer l'espace de travail (uv.lock respecté à l'identique)
+        run: uv sync --locked
+
+      - name: Lint (ruff)
+        run: uv run ruff check --output-format=github .
+
+      - name: Format (ruff)
+        run: uv run ruff format --check --diff .
+
+      - name: Tests unitaires + couverture
+        run: >
+          uv run --with pytest-cov pytest -q
+          --cov=aipm_agents --cov=aipm_backend --cov=aipm_ingestion
+          --cov-report=xml:coverage.xml --cov-report=term-missing:skip-covered
+          --junitxml=junit.xml
+
+      - name: Publier les rapports (couverture, JUnit)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rapports-python
+          path: |
+            coverage.xml
+            junit.xml
+          retention-days: 14
+
+  # ---------------------------------------------------------------------------
+  securite:
+    name: Sécurité · secrets, dépendances, SAST
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0            # tout l'historique : un secret supprimé reste un secret fuité
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Secrets dans l'historique Git (gitleaks)
+        env:
+          GITLEAKS_VERSION: "8.30.1"
+        run: |
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            | tar -xz gitleaks
+          ./gitleaks git --redact --no-banner --exit-code 1 --config .gitleaks.toml .
+
+      - name: Vulnérabilités connues des dépendances (pip-audit)
+        run: |
+          uv export --no-dev --no-emit-workspace --format requirements-txt -o requirements-audit.txt
+          uvx pip-audit -r requirements-audit.txt --disable-pip --require-hashes --progress-spinner off
+
+      - name: Analyse statique de sécurité (bandit)
+        run: uvx bandit -q -r ${{ env.PYTHON_PACKAGES }} --severity-level medium --confidence-level medium
+
+  # ---------------------------------------------------------------------------
+  images:
+    name: Images · lint, build, scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write      # dépôt du rapport SARIF de Trivy dans l'onglet Security
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { service: api, target: api, package: aipm-backend }
+          - { service: ingestion, target: ingestion, package: aipm-ingestion }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Lint des Dockerfile (hadolint)
+        run: |
+          for f in docker/python.Dockerfile docker/frontend.Dockerfile infra/jenkins/Dockerfile; do
+            echo "== $f"
+            docker run --rm -i -v "$PWD/.hadolint.yaml:/.config/hadolint.yaml:ro" \
+              hadolint/hadolint:v2.16.1 < "$f"
+          done
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build de l'image ${{ matrix.service }} (sans publication)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/python.Dockerfile
+          target: ${{ matrix.target }}
+          build-args: |
+            PACKAGE=${{ matrix.package }}
+            VERSION=ci-${{ github.sha }}
+            REVISION=${{ github.sha }}
+          tags: aipm-${{ matrix.service }}:ci
+          load: true
+          push: false
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,scope=${{ matrix.service }},mode=max
+
+      - name: Contrôles d'hygiène de l'image
+        run: |
+          img=aipm-${{ matrix.service }}:ci
+          user=$(docker image inspect -f '{{.Config.User}}' "$img")
+          test "$user" = "10001:10001" || { echo "::error::l'image doit tourner en non-root (trouvé : '$user')"; exit 1; }
+          # GPG_KEY : empreinte PUBLIQUE de signature de Python, héritée de l'image officielle (pas un secret).
+          if docker image inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$img" | grep -v '^GPG_KEY=' | grep -Eiq '^[^=]*(KEY|SECRET|PASSWORD|TOKEN)='; then
+            echo "::error::variable sensible détectée dans l'ENV de l'image"; exit 1
+          fi
+          docker image ls "$img" --format 'Taille de {{.Repository}}:{{.Tag}} : {{.Size}}' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Scan de vulnérabilités et de secrets (Trivy)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: aipm-${{ matrix.service }}:ci
+          scanners: vuln,secret
+          ignore-unfixed: true
+          severity: CRITICAL,HIGH
+          format: sarif
+          output: trivy-${{ matrix.service }}.sarif
+          exit-code: "0"            # le rapport part dans Security ; le blocage est fait à l'étape suivante
+
+      - name: Envoyer le rapport à GitHub Security
+        if: always() && hashFiles(format('trivy-{0}.sarif', matrix.service)) != ''
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          sarif_file: trivy-${{ matrix.service }}.sarif
+          category: trivy-${{ matrix.service }}
+
+      - name: Bloquer sur vulnérabilité CRITIQUE corrigeable
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: aipm-${{ matrix.service }}:ci
+          scanners: vuln,secret
+          ignore-unfixed: true
+          severity: CRITICAL
+          exit-code: "1"
+          skip-setup-trivy: true
+
+  # ---------------------------------------------------------------------------
+  iac:
+    name: IaC · Kubernetes, compose, terraform, ansible
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.3
+
+      - name: Chart Helm (lint strict + rendu staging et prod)
+        run: |
+          d="sha256:$(printf '0%.0s' $(seq 64))"
+          mkdir -p rendu
+          for e in staging prod; do
+            helm lint infra/helm/aipm --strict -f "infra/helm/aipm/values-$e.yaml" \
+              --set api.image.digest="$d" --set ingestion.image.digest="$d"
+            helm template aipm infra/helm/aipm --namespace "aipm-$e" -f "infra/helm/aipm/values-$e.yaml" \
+              --set api.image.digest="$d" --set ingestion.image.digest="$d" \
+              --set frontend.enabled=true --set frontend.image.digest="$d" \
+              --api-versions monitoring.coreos.com/v1 --api-versions traefik.io/v1alpha1 > "rendu/aipm-$e.yaml"
+          done
+
+      - name: Manifestes conformes aux schémas Kubernetes 1.37 (kubeconform)
+        run: |
+          docker run --rm -v "$PWD/rendu:/rendu:ro" ghcr.io/yannh/kubeconform:v0.8.0 \
+            -strict -summary -ignore-missing-schemas -kubernetes-version 1.37.0 /rendu/aipm-staging.yaml /rendu/aipm-prod.yaml
+
+      - name: Pile Compose de test valide
+        working-directory: infra/compose
+        run: |
+          API_IMAGE=x docker compose -f compose.yaml --profile e2e config -q
+          docker compose --env-file local.env -f compose.yaml -f compose.build.yaml config -q
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_wrapper: false
+
+      - name: Terraform fmt + validate
+        working-directory: infra/terraform
+        run: |
+          terraform fmt -check -recursive -diff
+          terraform init -backend=false -input=false
+          terraform validate
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Ansible (ansible-lint, profil production)
+        working-directory: infra/ansible
+        run: |
+          uvx --from ansible-core ansible-galaxy collection install -r requirements.yml -p .collections
+          ANSIBLE_COLLECTIONS_PATH=.collections uvx --with ansible-core ansible-lint --profile production --exclude .collections
+
+  # ---------------------------------------------------------------------------
+  frontend:
+    name: Frontend · lint, build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Application Next.js présente ?
+        id: app
+        run: |
+          if [ -f package.json ]; then echo "presente=true" >> "$GITHUB_OUTPUT"
+          else echo "presente=false" >> "$GITHUB_OUTPUT"; echo "frontend/package.json absent : job ignoré" >> "$GITHUB_STEP_SUMMARY"; fi
+      - if: steps.app.outputs.presente == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - if: steps.app.outputs.presente == 'true'
+        run: npm ci --no-audit --no-fund
+      - if: steps.app.outputs.presente == 'true'
+        run: npm run lint --if-present
+      - if: steps.app.outputs.presente == 'true'
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+          NEXT_PUBLIC_API_URL: /api
+
+  # ---------------------------------------------------------------------------
+  # Point de contrôle unique pour la règle de protection des branches.
+  ci-ok:
+    name: CI OK
+    runs-on: ubuntu-24.04
+    if: always()
+    needs: [python, securite, images, iac, frontend]
+    steps:
+      - name: Tous les jobs requis sont verts (ou sautés)
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -e 'to_entries | all(.value.result == "success" or .value.result == "skipped")'

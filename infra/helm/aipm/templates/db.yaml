@@ -1,0 +1,96 @@
+{{- $sel := dict "c" "db" "root" $ }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: aipm-db-initdb
+  labels:
+    {{- include "aipm.labels" . | nindent 4 }}
+data:
+  01-extensions.sql: |
+    -- Exécuté une seule fois, à la création du volume de données.
+    CREATE EXTENSION IF NOT EXISTS vector;
+    CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: aipm-db
+  labels:
+    {{- include "aipm.labels" . | nindent 4 }}
+    app.kubernetes.io/component: db
+spec:
+  serviceName: aipm-db
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "aipm.selecteur" $sel | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "aipm.labels" . | nindent 8 }}
+        app.kubernetes.io/name: aipm-db
+      annotations:
+        {{- include "aipm.vault" (dict "root" $ "secrets" (list (dict "n" "POSTGRES_PASSWORD" "p" "db" "k" "password"))) | nindent 8 }}
+    spec:
+      serviceAccountName: {{ .Values.serviceAccount.name }}
+      automountServiceAccountToken: true
+      enableServiceLinks: false
+      securityContext:
+        {{- include "aipm.securitePod" (dict "uid" 999) | nindent 8 }}
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: postgres
+          image: {{ .Values.db.image }}
+          imagePullPolicy: IfNotPresent
+          # pg_stat_statements n'est utilisable que préchargé au démarrage du serveur.
+          args: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements"]
+          ports:
+            - { name: postgres, containerPort: 5432 }
+          env:
+            - { name: POSTGRES_DB, value: aipm }
+            - { name: POSTGRES_USER, value: aipm }
+            - { name: POSTGRES_PASSWORD_FILE, value: /vault/secrets/POSTGRES_PASSWORD }
+            - { name: POSTGRES_INITDB_ARGS, value: "--auth-host=scram-sha-256" }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          readinessProbe:
+            exec: { command: ["pg_isready", "-U", "aipm", "-d", "aipm"] }
+            periodSeconds: 10
+          livenessProbe:
+            exec: { command: ["pg_isready", "-U", "aipm", "-d", "aipm"] }
+            periodSeconds: 30
+            failureThreshold: 5
+          resources:
+            {{- toYaml .Values.db.resources | nindent 12 }}
+          securityContext:
+            {{- include "aipm.securiteConteneur" . | nindent 12 }}
+          volumeMounts:
+            - { name: donnees, mountPath: /var/lib/postgresql/data }
+            - { name: socket, mountPath: /var/run/postgresql }
+            - { name: tmp, mountPath: /tmp }
+            - { name: shm, mountPath: /dev/shm }
+            - { name: initdb, mountPath: /docker-entrypoint-initdb.d, readOnly: true }
+      volumes:
+        - { name: socket, emptyDir: {} }
+        - { name: tmp, emptyDir: {} }
+        - { name: shm, emptyDir: { medium: Memory, sizeLimit: 128Mi } }
+        - { name: initdb, configMap: { name: aipm-db-initdb } }
+  volumeClaimTemplates:
+    - metadata:
+        name: donnees
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: {{ .Values.db.storageClass }}
+        resources:
+          requests: { storage: {{ .Values.db.stockage }} }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: aipm-db
+  labels:
+    {{- include "aipm.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "aipm.selecteur" $sel | nindent 4 }}
+  ports:
+    - { name: postgres, port: 5432, targetPort: postgres }

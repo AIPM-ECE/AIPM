@@ -1,0 +1,120 @@
+{{- $sel := dict "c" "api" "root" $ }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aipm-api
+  labels:
+    {{- include "aipm.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api
+spec:
+  {{- if not .Values.api.autoscaling.enabled }}
+  replicas: {{ .Values.api.replicas }}
+  {{- end }}
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0        # mise à jour progressive : jamais moins de pods prêts qu'avant
+      maxSurge: 1
+  selector:
+    matchLabels:
+      {{- include "aipm.selecteur" $sel | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "aipm.labels" . | nindent 8 }}
+        app.kubernetes.io/name: aipm-api
+        aipm.ece/acces-db: "true"
+        aipm.ece/acces-objets: "true"
+      annotations:
+        {{- include "aipm.vault" (dict "root" $ "secrets" (include "aipm.secretsApi" . | fromJsonArray)) | nindent 8 }}
+    spec:
+      serviceAccountName: {{ .Values.serviceAccount.name }}
+      automountServiceAccountToken: true     # requis par Vault Agent (authentification kubernetes)
+      enableServiceLinks: false
+      securityContext:
+        {{- include "aipm.securitePod" (dict "uid" 10001) | nindent 8 }}
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: api
+          image: {{ include "aipm.image" .Values.api.image }}
+          imagePullPolicy: IfNotPresent
+          ports:
+            - { name: http, containerPort: 8000 }
+          env:
+            - { name: AIPM_ENV, value: {{ .Values.env | quote }} }
+            - { name: AIPM_SECRETS_DIR, value: /vault/secrets }
+            - { name: AIPM_REQUIRE_SECRETS, value: "1" }
+            - { name: UVICORN_ROOT_PATH, value: /api }
+            - { name: LLM_BASE_URL, value: {{ .Values.api.llm.baseUrl | quote }} }
+            - { name: LLM_MODEL, value: {{ .Values.api.llm.modele | quote }} }
+            - { name: LLM_TEMPERATURE, value: {{ .Values.api.llm.temperature | quote }} }
+            - { name: SEUIL_CONFIANCE, value: {{ .Values.api.seuilConfiance | quote }} }
+            - { name: MINIO_ENDPOINT, value: "aipm-objets:9000" }
+          startupProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 3
+            failureThreshold: 20
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+          lifecycle:
+            preStop:
+              exec: { command: ["sleep", "5"] }   # laisse Traefik retirer le pod avant l'arrêt
+          resources:
+            {{- toYaml .Values.api.resources | nindent 12 }}
+          securityContext:
+            {{- include "aipm.securiteConteneur" . | nindent 12 }}
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: { medium: Memory, sizeLimit: 64Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: aipm-api
+  labels:
+    {{- include "aipm.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "aipm.selecteur" $sel | nindent 4 }}
+  ports:
+    - { name: http, port: 8000, targetPort: http }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: aipm-api
+  labels:
+    {{- include "aipm.labels" . | nindent 4 }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      {{- include "aipm.selecteur" $sel | nindent 6 }}
+{{- if .Values.api.autoscaling.enabled }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: aipm-api
+  labels:
+    {{- include "aipm.labels" . | nindent 4 }}
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: aipm-api }
+  minReplicas: {{ .Values.api.autoscaling.min }}
+  maxReplicas: {{ .Values.api.autoscaling.max }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: {{ .Values.api.autoscaling.cpuCible }} }
+{{- end }}

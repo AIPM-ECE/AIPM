@@ -1,0 +1,20 @@
+env: staging
+domaine: staging.aipm.example.fr
+api:
+  replicas: 1
+  autoscaling: { enabled: false }
+  resources:
+    requests: { cpu: 50m, memory: 192Mi }
+    limits: { memory: 384Mi }
+frontend:
+  replicas: 1
+db:
+  stockage: 5Gi
+  resources:
+    requests: { cpu: 50m, memory: 192Mi }
+    limits: { memory: 384Mi }
+objets:
+  stockage: 5Gi
+sauvegarde:
+  retentionJours: 7
+  stockage: 5Gi

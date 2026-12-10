@@ -1,0 +1,25 @@
+# Configuration K3s — générée par Ansible (rôle k3s).
+node-name: aipm-vps
+write-kubeconfig-mode: "0600"
+tls-san:
+  - "{{ ansible_host }}"
+  - 127.0.0.1
+# Secrets Kubernetes chiffrés au repos dans etcd.
+secrets-encryption: true
+protect-kernel-defaults: true
+# etcd intégré : snapshots automatiques pour la reprise après sinistre.
+cluster-init: true
+etcd-snapshot-schedule-cron: "{{ k3s_snapshot_cron }}"
+etcd-snapshot-retention: {{ k3s_snapshot_retention }}
+# Journal d'audit de l'API Kubernetes.
+kube-apiserver-arg:
+  - "audit-log-path=/var/lib/rancher/k3s/server/logs/audit.log"
+  - "audit-policy-file=/etc/rancher/k3s/audit.yaml"
+  - "audit-log-maxage=14"
+  - "audit-log-maxbackup=5"
+  - "audit-log-maxsize=50"
+kubelet-arg:
+  - "image-gc-high-threshold=80"
+  - "image-gc-low-threshold=60"
+  - "container-log-max-size=10Mi"
+  - "container-log-max-files=5"
