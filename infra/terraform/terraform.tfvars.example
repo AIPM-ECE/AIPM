@@ -1,0 +1,3 @@
+# Copier en terraform.tfvars (non versionné) pour un lancement manuel.
+dockerhub_namespace = "dajbinary"
+dockerhub_prive     = false
