@@ -1,0 +1,173 @@
+# =============================================================================
+# Pile Docker Compose de TEST et de DÉVELOPPEMENT (la production tourne sur Kubernetes,
+# voir infra/helm/aipm). Mêmes images, même contrat de secrets (un fichier par variable),
+# mêmes healthchecks que dans le cluster.
+#
+#   Poste (Docker Desktop) :
+#     cd infra/compose
+#     docker compose --env-file local.env -f compose.yaml -f compose.build.yaml up --build --wait
+#
+#   Jenkins (environnement éphémère par build) :
+#     docker compose -p aipm-ci-<n> -f compose.yaml --profile e2e up -d --wait
+#
+# Les secrets sont générés ALÉATOIREMENT au démarrage (jamais réels), écrits en RAM (tmpfs)
+# et montés en lecture seule, chaque service ne voyant que son propre sous-dossier.
+# =============================================================================
+name: aipm-local
+
+x-durci: &durci
+  restart: unless-stopped
+  init: true
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+
+networks:
+  front:                       # api, frontend, selenium
+  backend:
+    internal: true             # base et stockage objets : aucun accès Internet
+
+volumes:
+  secrets:
+    driver: local
+    driver_opts: { type: tmpfs, device: tmpfs, o: "size=1m,uid=100,gid=1000,mode=0755" }
+  db-data:
+
+services:
+  # ---------------------------------------------------------------------------
+  # Remplace Vault en local/CI : génère des secrets jetables au format attendu par les images.
+  secrets:
+    image: ${ALPINE_IMAGE:-alpine:3.22}
+    user: "100:1000"
+    network_mode: none
+    environment:
+      LLM_API_KEY_LOCAL: ${LLM_API_KEY:-}     # vraie clé DeepSeek en local si définie dans le terminal
+    volumes: [secrets:/secrets]
+    read_only: true
+    command:
+      - sh
+      - -ec
+      - |
+        alea() { tr -dc 'A-Za-z0-9' </dev/urandom | head -c "$${1:-32}"; }
+        cd /secrets && mkdir -p api db objets
+        DB_PWD="$$(alea 32)"; S3_USER="ci$$(alea 10)"; S3_PWD="$$(alea 40)"
+        printf '%s' "$$DB_PWD"  > db/POSTGRES_PASSWORD
+        printf '%s' "$$S3_USER" > objets/MINIO_ROOT_USER
+        printf '%s' "$$S3_PWD"  > objets/MINIO_ROOT_PASSWORD
+        printf 'postgresql://aipm:%s@db:5432/aipm' "$$DB_PWD" > api/DATABASE_URL
+        printf '%s' "$$S3_USER" > api/MINIO_ACCESS_KEY
+        printf '%s' "$$S3_PWD"  > api/MINIO_SECRET_KEY
+        printf '%s' "$${LLM_API_KEY_LOCAL:-ci-factice-$$(alea 16)}" > api/LLM_API_KEY
+        printf 'ci' > api/ENTRA_TENANT_ID; printf 'ci' > api/ENTRA_CLIENT_ID; printf '%s' "$$(alea 24)" > api/ENTRA_CLIENT_SECRET
+        chmod 0444 */*
+        echo "secrets de test générés"
+        exec tail -f /dev/null
+    healthcheck:
+      test: ["CMD-SHELL", "test -s /secrets/api/DATABASE_URL && test -s /secrets/db/POSTGRES_PASSWORD && test -s /secrets/objets/MINIO_ROOT_PASSWORD"]
+      interval: 2s
+      retries: 15
+
+  # ---------------------------------------------------------------------------
+  db:
+    <<: *durci
+    image: ${DB_IMAGE:-pgvector/pgvector:0.8.1-pg16}
+    user: "999:999"
+    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements"]   # comme dans le chart
+    depends_on:
+      secrets: { condition: service_healthy }
+    environment:
+      POSTGRES_DB: aipm
+      POSTGRES_USER: aipm
+      POSTGRES_PASSWORD_FILE: /run/secrets/aipm/POSTGRES_PASSWORD
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./postgres/initdb:/docker-entrypoint-initdb.d:ro
+      - { type: volume, source: secrets, target: /run/secrets/aipm, read_only: true, volume: { subpath: db } }
+    tmpfs: [/var/run/postgresql]
+    networks: [backend]
+    shm_size: 128m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aipm -d aipm"]
+      interval: 3s
+      retries: 30
+
+  # ---------------------------------------------------------------------------
+  objets:
+    <<: *durci
+    image: ${OBJETS_IMAGE:-cgr.dev/chainguard/minio:latest}
+    command: ["server", "/data", "--address", ":9000"]
+    user: "65532:65532"
+    depends_on:
+      secrets: { condition: service_healthy }
+    environment:
+      MINIO_ROOT_USER_FILE: /run/secrets/aipm/MINIO_ROOT_USER
+      MINIO_ROOT_PASSWORD_FILE: /run/secrets/aipm/MINIO_ROOT_PASSWORD
+      MINIO_BROWSER: "off"
+    volumes:
+      - { type: tmpfs, target: /data }        # stockage jetable en local et en CI
+      - { type: volume, source: secrets, target: /run/secrets/aipm, read_only: true, volume: { subpath: objets } }
+    networks: [backend]
+    read_only: true
+
+  # ---------------------------------------------------------------------------
+  api:
+    <<: *durci
+    image: ${API_IMAGE:?API_IMAGE manquant}
+    depends_on:
+      db: { condition: service_healthy }
+      objets: { condition: service_started }
+    environment:
+      AIPM_ENV: ${AIPM_ENV:-ci}
+      AIPM_REQUIRE_SECRETS: "1"
+      AIPM_SECRETS_DIR: /run/secrets/aipm
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://127.0.0.1:9}   # CI : aucun appel réel au LLM
+      LLM_MODEL: deepseek-chat
+      SEUIL_CONFIANCE: "0.5"
+      MINIO_ENDPOINT: objets:9000
+    volumes:
+      - { type: volume, source: secrets, target: /run/secrets/aipm, read_only: true, volume: { subpath: api } }
+    networks: [front, backend]
+    read_only: true
+    tmpfs: [/tmp]
+
+  frontend:
+    <<: *durci
+    profiles: [web]
+    image: ${FRONTEND_IMAGE:-aipm-frontend:local}
+    depends_on:
+      api: { condition: service_healthy }
+    networks: [front]
+    read_only: true
+    tmpfs: [/tmp, /app/.next/cache]
+
+  ingestion:
+    <<: *durci
+    profiles: [jobs]
+    restart: "no"
+    image: ${INGESTION_IMAGE:-aipm-ingestion:local}
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      AIPM_REQUIRE_SECRETS: "1"
+      AIPM_SECRETS_DIR: /run/secrets/aipm
+      MINIO_ENDPOINT: objets:9000
+    volumes:
+      - { type: volume, source: secrets, target: /run/secrets/aipm, read_only: true, volume: { subpath: api } }
+      - ${SOURCES_DIR:-../../data/sources}:/sources:ro
+    networks: [front, backend]
+    read_only: true
+    tmpfs: [/tmp]
+
+  # ---------------------------------------------------------------------------
+  # Navigateur piloté par les tests Selenium (Jenkins, profil e2e).
+  selenium:
+    profiles: [e2e]
+    image: ${SELENIUM_IMAGE:-selenium/standalone-chromium:latest}
+    shm_size: 2g
+    environment:
+      SE_NODE_MAX_SESSIONS: "2"
+    networks: [front]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:4444/status | grep -q '\"ready\": *true'"]
+      interval: 5s
+      retries: 30
