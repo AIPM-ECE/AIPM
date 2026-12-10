@@ -1,0 +1,73 @@
+{{- $sel := dict "c" "objets" "root" $ }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: aipm-objets
+  labels:
+    {{- include "aipm.labels" . | nindent 4 }}
+    app.kubernetes.io/component: objets
+spec:
+  serviceName: aipm-objets
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "aipm.selecteur" $sel | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "aipm.labels" . | nindent 8 }}
+        app.kubernetes.io/name: aipm-objets
+      annotations:
+        {{- include "aipm.vault" (dict "root" $ "secrets" (list (dict "n" "MINIO_ROOT_USER" "p" "objets" "k" "root_user") (dict "n" "MINIO_ROOT_PASSWORD" "p" "objets" "k" "root_password"))) | nindent 8 }}
+    spec:
+      serviceAccountName: {{ .Values.serviceAccount.name }}
+      automountServiceAccountToken: true
+      enableServiceLinks: false
+      securityContext:
+        {{- include "aipm.securitePod" (dict "uid" 65532) | nindent 8 }}
+      containers:
+        - name: minio
+          image: {{ .Values.objets.image }}
+          imagePullPolicy: IfNotPresent
+          args: ["server", "/data", "--address", ":9000"]
+          ports:
+            - { name: s3, containerPort: 9000 }
+          env:
+            - { name: MINIO_ROOT_USER_FILE, value: /vault/secrets/MINIO_ROOT_USER }
+            - { name: MINIO_ROOT_PASSWORD_FILE, value: /vault/secrets/MINIO_ROOT_PASSWORD }
+            - { name: MINIO_BROWSER, value: "off" }
+          readinessProbe:
+            httpGet: { path: /minio/health/ready, port: s3 }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /minio/health/live, port: s3 }
+            periodSeconds: 30
+          resources:
+            {{- toYaml .Values.objets.resources | nindent 12 }}
+          securityContext:
+            {{- include "aipm.securiteConteneur" . | nindent 12 }}
+          volumeMounts:
+            - { name: donnees, mountPath: /data }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: tmp, emptyDir: {} }
+  volumeClaimTemplates:
+    - metadata:
+        name: donnees
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: {{ .Values.objets.storageClass }}
+        resources:
+          requests: { storage: {{ .Values.objets.stockage }} }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: aipm-objets
+  labels:
+    {{- include "aipm.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "aipm.selecteur" $sel | nindent 4 }}
+  ports:
+    - { name: s3, port: 9000, targetPort: s3 }
