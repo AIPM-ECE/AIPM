@@ -37,8 +37,7 @@ out/
 
 # CI/CD et exploitation
 rapports/
-.scannerwork/
-infra/jenkins/secrets/
+rendu/
 infra/ansible/.collections/
 infra/terraform/.terraform/
 infra/terraform/*.tfstate*

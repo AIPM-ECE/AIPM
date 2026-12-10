@@ -1,4 +1,4 @@
-# Configuration gitleaks (CI GitHub Actions + Jenkins).
+# Configuration gitleaks (CI GitHub Actions).
 title = "AIPM"
 
 [extend]

@@ -17,13 +17,13 @@ updates:
     commit-message: { prefix: "chore(backend)" }
 
   - package-ecosystem: docker
-    directories: [/docker, /infra/jenkins]
+    directories: [/docker]
     target-branch: develop
     schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Paris }
     commit-message: { prefix: "chore(infra)" }
 
   - package-ecosystem: docker-compose
-    directories: [/infra/compose, /infra/jenkins]
+    directories: [/infra/compose]
     target-branch: develop
     schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Paris }
     commit-message: { prefix: "chore(infra)" }
