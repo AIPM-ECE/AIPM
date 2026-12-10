@@ -1,0 +1,63 @@
+{{- if and .Values.monitoring.prometheusRule (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1") }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: aipm-alertes
+  labels:
+    {{- include "aipm.labels" . | nindent 4 }}
+spec:
+  groups:
+    - name: aipm-{{ .Values.env }}
+      rules:
+        - alert: AipmPodRedemarreEnBoucle
+          expr: increase(kube_pod_container_status_restarts_total{namespace="{{ .Release.Namespace }}"}[15m]) > 3
+          labels: { severity: warning, env: {{ .Values.env | quote }} }
+          annotations: { summary: "{{ "{{" }} $labels.pod {{ "}}" }} a redémarré plus de 3 fois en 15 min" }
+        - alert: AipmDeploiementIncomplet
+          expr: kube_deployment_status_replicas_available{namespace="{{ .Release.Namespace }}"} < kube_deployment_spec_replicas{namespace="{{ .Release.Namespace }}"}
+          for: 10m
+          labels: { severity: critical, env: {{ .Values.env | quote }} }
+          annotations: { summary: "{{ "{{" }} $labels.deployment {{ "}}" }} n'a pas tous ses pods prêts depuis 10 min" }
+        # Volumes local-path : la mesure est celle du disque du VPS, partagé par tous les volumes
+        # (la taille demandée dans les values n'est pas une limite).
+        - alert: AipmVolumePresquePlein
+          expr: kubelet_volume_stats_available_bytes{namespace="{{ .Release.Namespace }}"} / kubelet_volume_stats_capacity_bytes{namespace="{{ .Release.Namespace }}"} < 0.15
+          for: 10m
+          labels: { severity: warning, env: {{ .Values.env | quote }} }
+          annotations: { summary: "Volume {{ "{{" }} $labels.persistentvolumeclaim {{ "}}" }} rempli à plus de 85 %" }
+        - alert: AipmSauvegardeEnEchec
+          expr: kube_job_status_failed{namespace="{{ .Release.Namespace }}", job_name=~"aipm-sauvegarde.*"} > 0
+          labels: { severity: critical, env: {{ .Values.env | quote }} }
+          annotations: { summary: "La sauvegarde {{ "{{" }} $labels.job_name {{ "}}" }} a échoué" }
+        {{- if .Values.sauvegarde.enabled }}
+        # Date portée par le CronJob (les Jobs sont supprimés après 48 h : l'alerte s'éteindrait
+        # toute seule) ; à défaut de toute réussite, on compte depuis la création du CronJob.
+        - alert: AipmPasDeSauvegardeRecente
+          expr: >-
+            time() - (
+              kube_cronjob_status_last_successful_time{namespace="{{ .Release.Namespace }}", cronjob="aipm-sauvegarde"}
+              or on (namespace, cronjob)
+              kube_cronjob_created{namespace="{{ .Release.Namespace }}", cronjob="aipm-sauvegarde"}
+            ) > 93600
+          labels: { severity: warning, env: {{ .Values.env | quote }} }
+          annotations: { summary: "Aucune sauvegarde réussie depuis plus de 26 h" }
+        {{- end }}
+        # Trafic vu par Traefik (service « <namespace>-aipm-api-http@kubernetes »).
+        - alert: AipmErreurs5xx
+          expr: >-
+            sum(rate(traefik_service_requests_total{service=~"{{ .Release.Namespace }}-aipm-.*", code=~"5.."}[5m]))
+            / sum(rate(traefik_service_requests_total{service=~"{{ .Release.Namespace }}-aipm-.*"}[5m])) > 0.05
+          for: 5m
+          labels: { severity: critical, env: {{ .Values.env | quote }} }
+          annotations: { summary: "Plus de 5 % de réponses 5xx depuis 5 min" }
+        - alert: AipmReponsesLentes
+          expr: >-
+            histogram_quantile(0.95, sum by (le) (rate(traefik_service_request_duration_seconds_bucket{service=~"{{ .Release.Namespace }}-aipm-api-.*"}[10m]))) > {{ .Values.monitoring.latenceP95Secondes }}
+          for: 10m
+          labels: { severity: warning, env: {{ .Values.env | quote }} }
+          annotations: { summary: "95e centile de l'API au-dessus de {{ .Values.monitoring.latenceP95Secondes }} s" }
+        - alert: AipmCertificatExpireBientot
+          expr: (certmanager_certificate_expiration_timestamp_seconds{namespace="{{ .Release.Namespace }}"} - time()) / 86400 < 14
+          labels: { severity: warning, env: {{ .Values.env | quote }} }
+          annotations: { summary: "Le certificat {{ "{{" }} $labels.name {{ "}}" }} expire dans moins de 14 jours" }
+{{- end }}

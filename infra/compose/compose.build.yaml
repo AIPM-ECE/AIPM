@@ -1,0 +1,34 @@
+# =============================================================================
+# Surcharge « poste développeur » : construit les images depuis les sources et publie
+# l'API sur http://localhost:8000/docs (et le front sur :3000 avec COMPOSE_PROFILES=web).
+#
+#   cd infra/compose
+#   docker compose --env-file local.env -f compose.yaml -f compose.build.yaml up --build --wait
+#
+# Vraie clé DeepSeek en local (jamais dans un fichier versionné), PowerShell :
+#   $env:LLM_API_KEY = "sk-..." ; $env:LLM_BASE_URL = "https://api.deepseek.com"
+# =============================================================================
+services:
+  api:
+    build:
+      context: ../..
+      dockerfile: docker/python.Dockerfile
+      target: api
+      args: { PACKAGE: aipm-backend }
+    image: aipm-api:local
+    ports: ["127.0.0.1:8000:8000"]
+
+  frontend:
+    build:
+      context: ../../frontend
+      dockerfile: ../docker/frontend.Dockerfile
+    image: aipm-frontend:local
+    ports: ["127.0.0.1:3000:3000"]
+
+  ingestion:
+    build:
+      context: ../..
+      dockerfile: docker/python.Dockerfile
+      target: ingestion
+      args: { PACKAGE: aipm-ingestion }
+    image: aipm-ingestion:local

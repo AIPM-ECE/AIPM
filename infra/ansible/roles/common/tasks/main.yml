@@ -1,0 +1,70 @@
+---
+- name: Vérifier la distribution supportée
+  ansible.builtin.assert:
+    that: ansible_facts['distribution'] in ['Ubuntu', 'Debian']
+    fail_msg: "VPS attendu sous Ubuntu 24.04+ ou Debian 12+"
+
+- name: Installer les paquets de base
+  ansible.builtin.apt:
+    name: "{{ common_paquets }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Fuseau horaire
+  community.general.timezone:
+    name: "{{ aipm_timezone }}"
+
+- name: Mises à jour de sécurité automatiques
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+      APT::Periodic::AutocleanInterval "7";
+    mode: "0644"
+
+- name: Créer le fichier d'échange (swap)
+  ansible.builtin.command: >
+    sh -c 'fallocate -l {{ common_swap_taille_mo }}M /swapfile && chmod 600 /swapfile && mkswap /swapfile'
+  args:
+    creates: /swapfile
+
+- name: Activer le swap au démarrage
+  ansible.posix.mount:
+    path: none
+    src: /swapfile
+    fstype: swap
+    opts: sw
+    state: present
+
+- name: Activer le swap maintenant
+  ansible.builtin.command: swapon -a
+  changed_when: false
+
+- name: Réglages noyau (swap modéré, réseau)
+  ansible.posix.sysctl:
+    name: "{{ item.nom }}"
+    value: "{{ item.valeur }}"
+    sysctl_file: /etc/sysctl.d/90-aipm.conf
+    reload: true
+  loop:
+    - { nom: vm.swappiness, valeur: "10" }
+    - { nom: net.ipv4.tcp_syncookies, valeur: "1" }
+    - { nom: net.ipv4.conf.all.rp_filter, valeur: "1" }
+    - { nom: kernel.kptr_restrict, valeur: "2" }
+
+- name: Dossier des réglages de journald (absent par défaut)
+  ansible.builtin.file:
+    path: /etc/systemd/journald.conf.d
+    state: directory
+    mode: "0755"
+
+- name: Limiter la taille des journaux système
+  ansible.builtin.copy:
+    dest: /etc/systemd/journald.conf.d/aipm.conf
+    content: |
+      [Journal]
+      SystemMaxUse=500M
+    mode: "0644"
+  notify: Redémarrer journald

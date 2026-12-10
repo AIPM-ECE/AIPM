@@ -1,0 +1,87 @@
+# Supervision : Prometheus, Alertmanager, Grafana, node-exporter, kube-state-metrics.
+# Les composants que K3s n'expose pas (etcd, scheduler, controller-manager, kube-proxy) sont coupés.
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: kube-prometheus-stack
+  namespace: kube-system
+spec:
+  repo: https://prometheus-community.github.io/helm-charts
+  chart: kube-prometheus-stack
+  version: "{{ k3s_charts.kube_prometheus_stack }}"
+  targetNamespace: monitoring
+  valuesContent: |-
+    kubeEtcd: { enabled: false }
+    kubeControllerManager: { enabled: false }
+    kubeScheduler: { enabled: false }
+    kubeProxy: { enabled: false }
+    alertmanager:
+      alertmanagerSpec:
+        # Envoi par e-mail : infra/scripts/alertes-email.sh (sans lui, aucune alerte n'est envoyée).
+        useExistingSecret: true
+        configSecret: alertmanager-aipm
+        retention: 120h
+        resources: { requests: { memory: 64Mi }, limits: { memory: 128Mi } }
+    grafana:
+      admin:
+        existingSecret: grafana-admin
+        userKey: admin-user
+        passwordKey: admin-password
+      persistence:
+        enabled: true
+        size: 2Gi
+        storageClassName: local-path
+      ingress:
+        enabled: true
+        ingressClassName: traefik
+        annotations:
+          cert-manager.io/cluster-issuer: letsencrypt
+          traefik.ingress.kubernetes.io/router.entrypoints: websecure
+          traefik.ingress.kubernetes.io/router.tls: "true"
+        hosts: ["grafana.{{ aipm_domaine }}"]
+        tls:
+          - secretName: grafana-tls
+            hosts: ["grafana.{{ aipm_domaine }}"]
+    # Alertes de plateforme (celles de l'application sont dans le chart infra/helm/aipm).
+    additionalPrometheusRulesMap:
+      aipm-plateforme:
+        groups:
+          - name: aipm-plateforme
+            rules:
+              - alert: VaultIndisponible
+                expr: kube_pod_status_ready{namespace="vault", pod="vault-0", condition="true"} == 0
+                for: 5m
+                labels: { severity: critical }
+                annotations:
+                  summary: "Vault est scellé ou arrêté : aucun pod AIPM ne peut (re)démarrer. Voir le runbook, 3.2."
+              - alert: TraefikNonSupervise
+                expr: absent(up{job="monitoring/traefik"} == 1)
+                for: 10m
+                labels: { severity: warning }
+                annotations:
+                  summary: "Prometheus ne lit plus Traefik : les alertes d'erreurs et de latence sont aveugles."
+    prometheus:
+      # Trafic HTTP (débit, erreurs, latence) : métriques du Traefik intégré à K3s.
+      additionalPodMonitors:
+        - name: traefik
+          namespaceSelector: { matchNames: [kube-system] }
+          selector: { matchLabels: { app.kubernetes.io/name: traefik } }
+          podMetricsEndpoints:
+            - { port: metrics, interval: 30s }
+      prometheusSpec:
+        retention: 15d
+        retentionSize: 8GB
+        ruleSelectorNilUsesHelmValues: false
+        serviceMonitorSelectorNilUsesHelmValues: false
+        podMonitorSelectorNilUsesHelmValues: false
+        resources: { requests: { memory: 512Mi }, limits: { memory: 1536Mi } }
+        storageSpec:
+          volumeClaimTemplate:
+            spec:
+              storageClassName: local-path
+              accessModes: ["ReadWriteOnce"]
+              resources: { requests: { storage: 10Gi } }
+        additionalScrapeConfigs:
+          - job_name: cert-manager
+            static_configs:
+              - targets: ["cert-manager.cert-manager.svc:9402"]

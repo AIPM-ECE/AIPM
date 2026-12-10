@@ -1,0 +1,10 @@
+apiVersion: v2
+name: aipm
+description: AIPM, assistant IA de gestion de projet de l'ECE (api, frontend, base, stockage, tâches)
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.30.0-0"
+home: https://github.com/AIPM-ECE/AIPM
+maintainers:
+  - name: Abdoul Jalil DIABY (exploitation)

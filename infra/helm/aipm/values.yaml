@@ -1,0 +1,109 @@
+# =============================================================================
+# Valeurs par défaut du chart AIPM. Surchargées par values-staging.yaml / values-prod.yaml,
+# puis par la release produite par GitHub Actions (références d'images PAR DIGEST).
+# Aucune valeur secrète ici : les secrets sont injectés par Vault à l'exécution.
+# =============================================================================
+
+# Environnement : fixe le rôle Vault (aipm-<env>) et le chemin des secrets (kv/aipm/<env>/...).
+env: staging
+domaine: staging.aipm.example.fr
+
+serviceAccount:
+  name: aipm
+
+vault:
+  # Moteur KV v2 monté sur « kv » ; les secrets de l'environnement sont sous kv/aipm/<env>/.
+  cheminKv: kv/data/aipm
+
+ingress:
+  className: traefik
+  clusterIssuer: letsencrypt
+  limiteDebit:          # par adresse IP ; protège aussi le budget LLM (20 € / mois)
+    moyenne: 10
+    rafale: 30
+
+api:
+  image:
+    repository: ghcr.io/aipm-ece/aipm-api
+    digest: ""          # fourni par le workflow CD (sha256:...)
+    tag: ""             # repli si pas de digest (déconseillé)
+  replicas: 2
+  autoscaling:
+    enabled: true
+    min: 2
+    max: 4
+    cpuCible: 70
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 768Mi }        # pas de limite CPU : évite le bridage, la requête garantit le minimum
+  llm:
+    baseUrl: https://api.deepseek.com
+    modele: deepseek-chat
+    temperature: "0"
+  seuilConfiance: "0.5"
+
+frontend:
+  enabled: false        # activé dès que frontend/ contient l'application Next.js
+  image:
+    repository: ghcr.io/aipm-ece/aipm-frontend
+    digest: ""
+    tag: ""
+  replicas: 2
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 384Mi }
+
+ingestion:
+  image:
+    repository: ghcr.io/aipm-ece/aipm-ingestion
+    digest: ""
+    tag: ""
+  # Tâche suspendue : lancée à la demande (workflow Exploitation, action « ingestion »).
+  planning: "0 4 * * 0"
+  suspendue: true
+  stockageSources: 5Gi
+  resources:
+    requests: { cpu: 250m, memory: 512Mi }
+    limits: { memory: 1536Mi }
+
+db:
+  image: pgvector/pgvector:0.8.1-pg16
+  stockage: 10Gi
+  storageClass: local-path
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 768Mi }
+
+objets:
+  # Les images officielles minio/minio ne sont plus publiées (oct. 2025) : image Chainguard maintenue.
+  image: cgr.dev/chainguard/minio:latest
+  stockage: 20Gi
+  storageClass: local-path
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 384Mi }
+
+sauvegarde:
+  enabled: true
+  planning: "15 3 * * *"
+  retentionJours: 14
+  stockage: 20Gi
+  storageClass: local-path
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 256Mi }
+
+vaultAgent:
+  requeteCpu: 10m
+  limiteMemoire: 64Mi
+
+networkPolicies:
+  enabled: true
+  # Pods autorisés à joindre le front et l'API : le Traefik intégré à K3s.
+  traefikNamespace: kube-system
+  traefikLabels:
+    app.kubernetes.io/name: traefik
+
+monitoring:
+  prometheusRule: true
+  latenceP95Secondes: 5     # borne haute des intervalles de Traefik par défaut (0,1 / 0,3 / 1,2 / 5 s)

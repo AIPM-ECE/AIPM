@@ -1,0 +1,49 @@
+# Mises à jour automatiques (PR hebdomadaires vers develop, regroupées pour limiter le bruit).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Paris }
+    groups: { actions: { patterns: ["*"] } }
+    commit-message: { prefix: "chore(infra)" }
+
+  - package-ecosystem: uv
+    directory: /
+    target-branch: develop
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Paris }
+    groups:
+      python-mineures: { update-types: [minor, patch] }
+    commit-message: { prefix: "chore(backend)" }
+
+  - package-ecosystem: docker
+    directories: [/docker]
+    target-branch: develop
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Paris }
+    commit-message: { prefix: "chore(infra)" }
+
+  - package-ecosystem: docker-compose
+    directories: [/infra/compose]
+    target-branch: develop
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Paris }
+    commit-message: { prefix: "chore(infra)" }
+
+  - package-ecosystem: helm
+    directory: /infra/helm/aipm
+    target-branch: develop
+    schedule: { interval: monthly }
+    commit-message: { prefix: "chore(infra)" }
+
+  - package-ecosystem: terraform
+    directory: /infra/terraform
+    target-branch: develop
+    schedule: { interval: monthly }
+    commit-message: { prefix: "chore(infra)" }
+
+  - package-ecosystem: npm
+    directory: /frontend
+    target-branch: develop
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Paris }
+    groups:
+      npm-mineures: { update-types: [minor, patch] }
+    commit-message: { prefix: "chore(frontend)" }
