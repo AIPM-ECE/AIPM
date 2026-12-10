@@ -21,7 +21,7 @@ aipm-backend = { workspace = true }
 aipm-ingestion = { workspace = true }
 
 [tool.pytest.ini_options]
-testpaths = ["agents/tests", "backend/tests", "ingestion/tests"]
+testpaths = ["agents/tests", "backend/tests", "ingestion/tests", "eval/tests"]
 addopts = "--import-mode=importlib"
 
 [tool.ruff]
