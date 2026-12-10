@@ -1,16 +1,16 @@
 # Architecture DevOps et d'exploitation d'AIPM
 
 > Responsable : Abdoul Jalil DIABY (Exploitation / Production) · Version du 10/12/2026
-> Mise en œuvre : `infra/`, `docker/`, `Jenkinsfile`, `.github/workflows/ci.yml`
+> Mise en œuvre : `infra/`, `docker/`, `.github/workflows/`
 
 ## 1. Principes
 
 | Principe | Traduction concrète |
 |---|---|
 | Microservices sur Kubernetes, un seul VPS | **K3s** (distribution Kubernetes certifiée CNCF, livrée en un seul binaire, conçue pour les petites machines) sur le VPS. Chaque service est un Deployment ou un StatefulSet avec son image, ses sondes, ses ressources et ses règles réseau. |
-| Build once, deploy many | L'image testée dans Jenkins est celle publiée sur Docker Hub puis déployée **par digest** en staging puis en prod, avec le même chart Helm. |
+| Build once, deploy many | L'image testée par la CI est celle publiée sur GHCR (transmise, jamais reconstruite) puis déployée **par digest** en staging puis en prod, avec le même chart Helm. |
 | Zéro secret dans le code, les images et etcd | Vault est la seule source. Le **Vault Agent Injector** écrit les secrets dans un volume mémoire du pod au démarrage ; aucun objet `Secret` Kubernetes applicatif. |
-| Tout en code | Chart Helm, plateforme (manifestes K3s), Vault (Terraform), VPS (Ansible), Jenkins (JCasC), pipelines (YAML, Jenkinsfile). |
+| Tout en code | Chart Helm, plateforme (manifestes K3s), Vault (Terraform), VPS (Ansible), pipelines (GitHub Actions). |
 | Défense en profondeur | Pod Security Standards « restricted », NetworkPolicies en refus par défaut, conteneurs non-root en lecture seule, API Kubernetes non exposée (tunnel SSH), audit API et Vault, TLS partout côté public. |
 | Zéro coupure, retour arrière automatique | Mises à jour progressives (`maxUnavailable: 0`), PodDisruptionBudget, sondes de démarrage/disponibilité, `helm --rollback-on-failure`, `helm rollback` si les smoke tests échouent. |
 
@@ -18,17 +18,15 @@
 
 ```mermaid
 flowchart LR
-  dev[Développeur<br/>WebStorm] -->|PR| gh[GitHub]
-  gh -->|CI : GitHub Actions| gh
-  gh -->|scan 5 min| jk[Jenkins + SonarQube<br/>Docker Desktop]
-  jk -->|push image testée| dh[(Docker Hub)]
-  jk -->|AppRole| vault
-  jk -->|tunnel SSH + helm| api6443[API K3s]
+  dev[Développeur<br/>WebStorm] -->|PR| ci[GitHub Actions<br/>CI : tests, CodeQL, Trivy, ZAP]
+  ci -->|fusion| cd[GitHub Actions<br/>CD]
+  cd -->|image testée| ghcr[(GitHub Container<br/>Registry)]
+  cd -->|tunnel SSH restreint + helm| api6443[API K3s]
 
   subgraph vps[VPS · K3s]
     traefik[Traefik ingress<br/>TLS cert-manager] --> front[frontend]
     traefik --> api[api x2..4<br/>HPA]
-    traefik --> vault[Vault + injector]
+    vault[Vault + injector]
     traefik --> graf[Grafana]
     subgraph prod[namespace aipm-prod]
       api --> db[(PostgreSQL<br/>pgvector)]
@@ -37,7 +35,7 @@ flowchart LR
     vault -. secrets en mémoire .-> prod
     prom[Prometheus<br/>Alertmanager] --> graf
   end
-  dh -->|pull par digest| vps
+  ghcr -->|pull par digest| vps
 ```
 
 ## 3. Le cluster
@@ -46,11 +44,11 @@ flowchart LR
 |---|---|---|
 | `kube-system` | K3s : Traefik (ingress), CoreDNS, metrics-server, local-path (volumes), contrôleur Helm | — |
 | `cert-manager` | Certificats Let's Encrypt (ClusterIssuer `letsencrypt`, défi HTTP-01) | baseline |
-| `vault` | Vault 2.2 (raft, 1 nœud), Vault Agent Injector ; `vault.<domaine>` pour Jenkins, limitation de débit | baseline |
+| `vault` | Vault 2.2 (raft, 1 nœud), Vault Agent Injector ; jamais exposé sur Internet | baseline |
 | `monitoring` | kube-prometheus-stack : Prometheus, Alertmanager, Grafana (`grafana.<domaine>`), node-exporter, kube-state-metrics | privileged |
 | `aipm-prod` | Release Helm `aipm` : api (2 à 4 pods, HPA), frontend (2), db, objets, CronJobs | **restricted** |
 | `aipm-staging` | Même chart, ressources réduites, 1 pod par service | **restricted** |
-| `aipm-cicd` | ServiceAccount `jenkins-deployer` (droits limités à aipm-staging et aipm-prod) | restricted |
+| `aipm-cicd` | ServiceAccount `github-deployer` (droits limités à aipm-staging et aipm-prod) | restricted |
 
 La plateforme est installée par **Ansible** qui dépose des manifestes `HelmChart` dans `/var/lib/rancher/k3s/server/manifests/` : le contrôleur Helm intégré à K3s les installe et les maintient, sans binaire Helm sur le VPS.
 
@@ -84,7 +82,7 @@ Tous les pods : `runAsNonRoot`, `seccompProfile: RuntimeDefault`, `readOnlyRootF
 3. Le conteneur d'init écrit un fichier par variable dans `/vault/secrets` (volume en mémoire), puis s'arrête.
 4. `docker/entrypoint.sh` charge ces fichiers dans l'environnement du seul processus applicatif. PostgreSQL et MinIO les lisent directement (`*_FILE`).
 
-- **Jenkins** n'a qu'une identité AppRole (secrets Docker locaux) ; Docker Hub, SonarQube, GitHub, clé SSH et jeton Kubernetes sont lus dans Vault à chaque build, masqués dans les logs. Jenkins **ne peut pas** lire les secrets applicatifs.
+- **GitHub Actions** ne peut pas lire Vault. Il ne détient, dans les secrets de ses environnements, que le nécessaire pour déployer : une clé SSH limitée à un tunnel (compte `tunnel`, sans shell ni sudo, redirection vers `127.0.0.1:6443` seulement) et le jeton `github-deployer` (namespaces AIPM uniquement). Ceux de `production` ne sont lisibles que depuis `main`, après approbation.
 - **Rotation** : nouvelle valeur dans Vault, puis action `rotation-secrets` : redémarrage de la base et du stockage (brève coupure), mot de passe PostgreSQL aligné sur Vault, puis redémarrage progressif de l'API.
 - **Audit** : Vault journalise chaque accès ; l'API Kubernetes journalise l'accès aux Secrets (métadonnées seulement).
 - **Contrôles automatiques** : gitleaks (historique Git), Trivy secret (images), contrôle de l'`ENV` des images, hadolint.
@@ -102,31 +100,39 @@ Tous les pods : `runAsNonRoot`, `seccompProfile: RuntimeDefault`, `readOnlyRootF
 | Labels OCI (version, révision, date) | Chaque image renvoie à son commit |
 | Front Next.js `standalone`, Node 24 Alpine, npm retiré, API en relatif `/api` | Image minimale, identique en staging et en prod |
 
-## 7. Les deux pipelines
+## 7. CI/CD : uniquement GitHub
 
-### CI — GitHub Actions (`.github/workflows/ci.yml`)
-Sur chaque PR et push vers `develop`/`main`, sans secret : `python` (ruff, pytest + couverture), `securite` (gitleaks, pip-audit, bandit), `images` (hadolint, build, Trivy → onglet Security), `iac` (helm lint + kubeconform 1.37, compose, terraform, ansible-lint), `frontend`. Job **CI OK** = seul check requis par la protection des branches. Actions épinglées par SHA (leçon de la compromission de `trivy-action` en mars 2026), aucun `pull_request_target`.
+### CI (`ci.yml`), sur chaque pull request, sans secret
 
-### CD — Jenkins (`Jenkinsfile`)
+| Job | Bloquant si… |
+|---|---|
+| `python` : ruff, pytest + couverture | une erreur |
+| `securite` : gitleaks (historique), pip-audit, bandit | secret, CVE connue, faille moyenne ou plus |
+| `codeql` : analyse de code de GitHub (Python, workflows) | analyse en échec ; alertes affichées dans la PR et l'onglet Security |
+| `images` : hadolint, build, non-root, pas de secret dans `ENV`, Trivy, SBOM | CVE critique corrigeable |
+| `iac` : helm lint, kubeconform 1.37, Trivy, Compose, Terraform, ansible-lint | une seule anomalie |
+| `frontend` : lint, build, image (dès que l'application existe) | une erreur |
+| `integration` : pile Compose éphémère, tests de services, Selenium, OWASP ZAP | test rouge ou règle ZAP « FAIL » |
 
-| # | Étape | Bloquant si… |
+Job **CI OK** = seul check requis par la protection des branches. Actions épinglées par SHA de commit (leçon de la compromission de `trivy-action` en mars 2026), aucun `pull_request_target`.
+
+### CD (`cd.yml`), à chaque fusion
+
+| # | Étape | Si ça échoue |
 |---|---|---|
-| 1 | Qualité et sécurité du code (parallèle) : ruff, pytest, gitleaks, pip-audit, bandit, hadolint, trivy config, **helm lint + kubeconform + trivy sur les manifestes** | une seule anomalie bloquante |
-| 2 | SonarQube + Quality Gate | gate rouge |
-| 3 | Build des images (BuildKit, labels OCI) | échec |
-| 4 | Hygiène (non-root, pas de secret dans `ENV`), Trivy image, SBOM CycloneDX | root, secret, CVE critique corrigeable |
-| 5 | Environnement éphémère Docker Compose (secrets jetables) | service non sain en 4 min |
-| 6 | Tests de services, E2E Selenium, DAST OWASP ZAP (parallèle) | test rouge, alerte ZAP « FAIL » |
-| 7 | Publication Docker Hub de l'image **testée** ; valeurs Helm de la release par digest | — |
-| 8 | Terraform plan (main) ; apply après validation d'un Owner | plan en erreur |
-| 9 | `helm upgrade --rollback-on-failure` : staging (develop, auto), prod (main, après validation) | pods non prêts → retour automatique |
-| 10 | Smoke tests via le vrai domaine | KO → `helm rollback` |
+| 1 | La même CI, rejouée sur le commit fusionné | arrêt |
+| 2 | Publication sur GHCR des images **testées**, attestation de provenance signée, valeurs Helm par digest | arrêt |
+| 3 | `develop` : staging automatique. `main` : approbation d'un Owner (environnement `production`) | — |
+| 4 | `helm upgrade --rollback-on-failure` par le tunnel SSH | retour automatique |
+| 5 | Smoke tests via le vrai domaine (santé, contrat, en-têtes de sécurité) | `helm rollback` |
+| 6 | E-mail : échec, rétablissement ou déploiement réussi | sans effet |
 
-Accès au cluster : tunnel SSH vers le VPS + jeton du ServiceAccount `jenkins-deployer` (lus dans Vault), factorisé dans `infra/jenkins/cluster.groovy`. Le job **AIPM-Exploitation** regroupe : état, rollback, sauvegarde, rotation des secrets, ingestion, socle du VPS.
+Le workflow `exploitation.yml` regroupe les gestes manuels : état, rollback, sauvegarde, rotation des secrets, ingestion.
 
 ## 8. Exploitation
 
 - **Supervision** : kube-prometheus-stack (Prometheus, Alertmanager, Grafana, règles par défaut nœud et Kubernetes) ; métriques HTTP de Traefik ; alertes de plateforme (Vault scellé, Traefik non lu) et alertes AIPM du chart ; tableau **AIPM · Exploitation** dans Grafana (`grafana.<domaine>`).
+- **Notifications** : e-mails de GitHub Actions (échec, rétablissement, déploiement ; secrets `SMTP_*`) et d'Alertmanager. La configuration SMTP d'Alertmanager est un Secret Kubernetes chiffré au repos, et non Vault : l'alerte « Vault scellé » doit partir même sans lui.
 - **Sauvegardes** : `pg_dump` quotidien (CronJob), snapshots etcd K3s toutes les 12 h, données Vault (raft) sur volume. Copie hors site à ajouter (restic/rclone).
 - **Mises à jour** : correctifs OS automatiques ; Dependabot (actions, images, Python, npm, Helm, Terraform) ; K3s et charts de plateforme épinglés dans `group_vars`, montés de version par PR.
 
@@ -136,9 +142,8 @@ Accès au cluster : tunnel SSH vers le VPS + jeton du ServiceAccount `jenkins-de
 |---|---|
 | Un seul nœud = point unique de défaillance | Sauvegardes hors site et reconstruction testée ; 2 nœuds K3s supplémentaires si l'école adopte AIPM |
 | Vault scellé après redémarrage (2 clés sur 3) | Auto-unseal via un KMS cloud |
-| Alertes sans destinataire (Alertmanager) | Choisir un canal (e-mail, Discord, Teams), adresse ou webhook dans Vault |
 | L'API n'expose pas de métriques métier | Route `/metrics` côté backend (jetons LLM, refus, confiance) |
 | PostgreSQL en StatefulSet simple | Opérateur CloudNativePG (sauvegardes PITR, bascule) |
-| Jenkins sur un poste : scan toutes les 5 min | Jenkins dans le cluster ou GitOps (Argo CD) |
-| État Terraform local au volume Jenkins | Backend distant chiffré |
+| Le CD a un accès entrant au VPS (tunnel SSH restreint) | GitOps (Argo CD) : le cluster va chercher ses mises à jour |
+| État Terraform (structure de Vault) sur le poste d'un Owner | Backend distant chiffré |
 | Un ServiceAccount pour tous les pods d'un environnement | Un ServiceAccount et un rôle Vault par composant |

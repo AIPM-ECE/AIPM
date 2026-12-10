@@ -9,11 +9,10 @@ infra/
 │                     NetworkPolicies, HPA, PDB, alertes) + values staging / prod
 ├── ansible/          socle Linux durci + K3s + plateforme (cert-manager, Vault, Prometheus/Grafana + tableau de bord)
 │                     déposée sous forme de manifestes HelmChart pour le contrôleur intégré à K3s
-├── terraform/        Vault (auth kubernetes, AppRole Jenkins, politiques, audit) + dépôts Docker Hub
-├── jenkins/          Jenkins + dind + SonarQube sur Docker Desktop (JCasC), accès cluster partagé,
-│                     pipeline d'exploitation
-├── compose/          pile Docker Compose de TEST (Jenkins) et de DÉVELOPPEMENT (poste)
-└── scripts/          saisie des secrets dans Vault
+├── terraform/        structure de Vault (auth kubernetes, comptes Owners, politiques, audit)
+├── compose/          pile Docker Compose de TEST (CI) et de DÉVELOPPEMENT (poste)
+└── scripts/          secrets Vault, e-mails d'alerte, accès au cluster et gestes d'exploitation
+                      (utilisés par .github/workflows/)
 ```
 
 ## Démarrage rapide en local (Docker Desktop)
@@ -29,6 +28,6 @@ docker compose --env-file local.env -f compose.yaml -f compose.build.yaml up --b
 1. **Aucun secret** dans Git, une image, un `values.yaml` ou un objet `Secret` applicatif : tout vient de **Vault**.
 2. Les images sont déployées **par digest** (`@sha256:...`), jamais `latest`.
 3. Toute modification d'infra passe par une PR validée par la CI (`.github/workflows/ci.yml`).
-4. La production ne change qu'à travers **Jenkins** (traçabilité, validation d'un Owner, rollback Helm).
+4. La production ne change qu'à travers **GitHub Actions** (traçabilité, approbation d'un Owner, rollback Helm).
 5. L'API Kubernetes n'est jamais exposée sur Internet : tunnel SSH uniquement.
 6. Les sources de cours restent sur le cluster (volume `aipm-sources`), jamais dans Git.
