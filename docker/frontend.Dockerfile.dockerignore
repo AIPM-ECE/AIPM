@@ -1,0 +1,12 @@
+# Fichier d'exclusion propre à docker/frontend.Dockerfile (BuildKit le prend en priorité).
+node_modules
+.next
+out
+coverage
+.env
+.env.*
+*.pem
+*.key
+Dockerfile*
+npm-debug.log*
+.git
