@@ -1,0 +1,13 @@
+# Configuration gitleaks (CI GitHub Actions + Jenkins).
+title = "AIPM"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Fichiers d'exemple sans valeur réelle"
+paths = [
+  '''\.env\.example$''',
+  '''infra/compose/local\.env$''',
+  '''uv\.lock$''',
+]
