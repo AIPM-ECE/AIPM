@@ -1,5 +1,5 @@
 from aipm_ingestion.catalogue import Document
-from aipm_ingestion.indexer import TAILLE, preparer
+from aipm_ingestion.indexer import MIN_MOTS, TAILLE, avec_contexte, preparer
 
 
 def document(tmp_path, nom, texte):
@@ -19,3 +19,19 @@ def test_passages_assez_courts_pour_le_modele(tmp_path):
     _, passages = preparer(long)
     assert len(passages) > 1
     assert all(len(texte.split()) <= TAILLE for _, _, texte in passages)
+
+
+def test_chunks_trop_petits_ecartes(tmp_path):
+    vide = document(tmp_path, "formulaire.txt", "Story: Preconditions and inputs: Steps:")
+    assert preparer(vide)[1] == []
+    plein = document(tmp_path, "cours.txt", " ".join(["risk"] * MIN_MOTS))
+    assert len(preparer(plein)[1]) == 1
+
+
+def test_contexte_ajoute_avant_le_vecteur(tmp_path):
+    doc = document(tmp_path, "Modèle PBP : Change Management Plan", "x")
+    texte = avec_contexte(doc, "Change Review Board", "Role | Name Change manager")
+    assert texte == (
+        "Modèle PBP : Change Management Plan : Change Review Board\nRole | Name Change manager"
+    )
+    assert avec_contexte(doc, "", "abc") == "Modèle PBP : Change Management Plan\nabc"

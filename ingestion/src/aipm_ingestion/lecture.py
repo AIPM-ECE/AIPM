@@ -96,7 +96,9 @@ def lire_xlsx(chemin: Path) -> list[Bloc]:
             lignes = []
             for rangee in feuille.iter_rows(values_only=True):
                 cellules = [str(v).strip() for v in rangee if v is not None and str(v).strip()]
-                if cellules:
+                # une ligne faite seulement de nombres (numéros de lignes vides, dates
+                # stockées en nombre) n'a pas de sens pour le modèle
+                if cellules and not all(BRUIT.fullmatch(c) for c in cellules):
                     lignes.append(" | ".join(cellules))
             texte = nettoyer("\n".join(lignes))
             if texte:

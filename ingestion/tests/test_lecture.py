@@ -50,6 +50,8 @@ def test_xlsx_une_feuille_un_bloc(tmp_path):
     feuille.append(["Risque", None, "Probabilité"])
     feuille.append([None, None, None])
     feuille.append(["Retard", None, 0.3])
+    feuille.append([2])  # numéro d'une ligne vide du modèle : écarté
+    feuille.append([3, 43637])
     classeur.save(chemin)
 
     assert lire(chemin)[0].section == "Risks"
