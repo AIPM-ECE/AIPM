@@ -4,8 +4,8 @@ api:
   replicas: 1
   autoscaling: { enabled: false }
   resources:
-    requests: { cpu: 50m, memory: 192Mi }
-    limits: { memory: 384Mi }
+    requests: { cpu: 100m, memory: 1Gi }
+    limits: { memory: 2Gi }
 frontend:
   replicas: 1
 db:

@@ -49,7 +49,7 @@ ServiceAccount du pod (méthode kubernetes), écrit un fichier par secret dans /
 l'injecteur met les noms de fichiers en minuscules, or l'entrypoint attend LLM_API_KEY, etc. Aucun secret dans un objet Secret Kubernetes ni dans etcd.
 Usage : include "aipm.vault" (dict "root" $ "secrets" (list (dict "n" "LLM_API_KEY" "p" "llm" "k" "api_key")))
 Champs d'un secret : n = fichier/variable, p = chemin sous kv/aipm/<env>, k = clé,
-avant / apres = texte autour de la valeur, url = true pour l'échapper (URL).
+avant / apres = texte autour de la valeur, url = true pour l'échapper (URL ; urlquery écrit « + » pour une espace, que PostgreSQL lirait tel quel).
 */}}
 {{- define "aipm.vault" -}}
 {{- $base := printf "%s/%s" .root.Values.vault.cheminKv .root.Values.env -}}
@@ -63,7 +63,7 @@ vault.hashicorp.com/agent-limits-mem: {{ .root.Values.vaultAgent.limiteMemoire |
 {{- range .secrets }}
 vault.hashicorp.com/agent-inject-secret-{{ .n }}: {{ printf "%s/%s" $base .p | quote }}
 vault.hashicorp.com/agent-inject-template-{{ .n }}: |
-  {{ "{{-" }} with secret "{{ $base }}/{{ .p }}" {{ "-}}" }}{{ .avant | default "" }}{{ "{{" }} .Data.data.{{ .k }}{{ if .url }} | urlquery{{ end }} {{ "}}" }}{{ .apres | default "" }}{{ "{{- end -}}" }}
+  {{ "{{-" }} with secret "{{ $base }}/{{ .p }}" {{ "-}}" }}{{ .avant | default "" }}{{ "{{" }} .Data.data.{{ .k }}{{ if .url }} | urlquery | replaceAll "+" "%20"{{ end }} {{ "}}" }}{{ .apres | default "" }}{{ "{{- end -}}" }}
 {{- end }}
 {{- end }}
 
@@ -71,7 +71,7 @@ vault.hashicorp.com/agent-inject-template-{{ .n }}: |
 {{- define "aipm.secretsApi" -}}
 {{- list
   (dict "n" "LLM_API_KEY" "p" "llm" "k" "api_key")
-  (dict "n" "DATABASE_URL" "p" "db" "k" "password" "url" true "avant" "postgresql://aipm:" "apres" "@aipm-db:5432/aipm")
+  (dict "n" "DATABASE_URL" "p" "db" "k" "password" "url" true "avant" "postgresql+psycopg://aipm:" "apres" "@aipm-db:5432/aipm")
   (dict "n" "MINIO_ACCESS_KEY" "p" "objets" "k" "root_user")
   (dict "n" "MINIO_SECRET_KEY" "p" "objets" "k" "root_password")
   (dict "n" "ENTRA_TENANT_ID" "p" "entra" "k" "tenant_id")

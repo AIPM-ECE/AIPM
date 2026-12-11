@@ -12,7 +12,11 @@
 !backend/src/
 !ingestion/pyproject.toml
 !ingestion/src/
+!ingestion/catalogue.toml
+!alembic.ini
+!migrations/
 !docker/entrypoint.sh
+!docker/migrer.py
 
 # Ceinture et bretelles : même à l'intérieur des dossiers autorisés.
 **/__pycache__

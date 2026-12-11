@@ -30,9 +30,12 @@ def test_le_navigateur_recoit_un_refus_poli_sans_index(navigateur):
     reponse = navigateur.execute_async_script(
         """
         const fin = arguments[arguments.length - 1];
-        fetch('/projects/demo/ask', {method: 'POST', headers: {'Content-Type': 'application/json'},
-              body: JSON.stringify({question: 'Quelle est la date du jalon 2 ?'})})
-          .then(r => r.json()).then(j => fin(JSON.stringify(j))).catch(e => fin('ERREUR ' + e));
+        const poster = (url, corps) => fetch(url, {method: 'POST',
+              headers: {'Content-Type': 'application/json'}, body: JSON.stringify(corps)})
+          .then(r => r.json());
+        poster('/projects', {nom: 'Parcours navigateur'})
+          .then(p => poster(`/projects/${p.id}/ask`, {question: 'Quelle est la date du jalon 2 ?'}))
+          .then(j => fin(JSON.stringify(j))).catch(e => fin('ERREUR ' + e));
         """
     )
     corps = json.loads(reponse)

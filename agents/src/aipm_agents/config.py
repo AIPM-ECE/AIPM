@@ -10,4 +10,8 @@ class Reglages(BaseSettings):
     llm_api_key: str = ""
     llm_model: str = "deepseek-chat"
     llm_temperature: float = 0.0
-    seuil_confiance: float = 0.5
+    # Mesuré le 10/12 sur 6 questions (hors sujet 0,783, vraie question 0,800) : fragile,
+    # à régler sur le jeu de test complet
+    seuil_confiance: float = 0.79
+    modele_embedding: str = "intfloat/multilingual-e5-base"
+    database_url: str = "postgresql+psycopg://aipm:aipm@localhost:5432/aipm"

@@ -54,7 +54,7 @@ La plateforme est installée par **Ansible** qui dépose des manifestes `HelmCha
 
 **K3s durci** : chiffrement des Secrets au repos, `protect-kernel-defaults`, journal d'audit de l'API, etcd intégré avec snapshots toutes les 12 h (14 conservés), rotation des journaux des conteneurs, API (6443) jamais ouverte sur Internet.
 
-**Dimensionnement conseillé** : 4 vCPU, 8 Go de RAM, 80 Go SSD, Ubuntu 24.04.
+**Dimensionnement conseillé** : 4 vCPU, 16 Go de RAM, 80 Go SSD, Ubuntu 24.04. Chaque pod de l'API charge le modèle de recherche (1,2 à 1,8 Gio) : avec 8 Go, staging et production tiennent à peine, avec un seul pod d'API chacun.
 
 > **MinIO** : les images officielles `minio/minio` ont été retirées de Docker Hub en octobre 2025. Le chart utilise l'image maintenue par Chainguard, compatible. Alternative à moyen terme : Garage ou SeaweedFS.
 
@@ -62,10 +62,11 @@ La plateforme est installée par **Ansible** qui dépose des manifestes `HelmCha
 
 | Objet | Rôle |
 |---|---|
-| Deployment `aipm-api` + Service + HPA (2→4, CPU 70 %) + PDB | FastAPI, `/api` derrière Traefik, `UVICORN_ROOT_PATH=/api` |
+| Deployment `aipm-api` + Service + HPA (1→2, CPU 70 %) + PDB | FastAPI, `/api` derrière Traefik, `UVICORN_ROOT_PATH=/api` |
 | Deployment `aipm-frontend` + Service + PDB | Next.js `standalone` (activé dès que le front existe) |
 | StatefulSet `aipm-db` + PVC 10 Gi | PostgreSQL 16 + pgvector, uid 999, initdb par ConfigMap |
 | StatefulSet `aipm-objets` + PVC 20 Gi | Stockage S3, uid 65532 |
+| Conteneur d'init `migrations` (pods de l'API) | `docker/migrer.py` : schéma Alembic à jour avant l'API, sous verrou |
 | CronJob `aipm-ingestion` (suspendu) + PVC sources | Indexation à la demande (`kubectl create job --from=cronjob/...`) |
 | CronJob `aipm-sauvegarde` + PVC | `pg_dump` chaque nuit à 03:15 (heure de Paris), rétention 14 j |
 | Ingress + Middlewares Traefik | TLS, en-têtes de sécurité, limitation de débit par IP, retrait du préfixe `/api` |

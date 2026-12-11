@@ -142,7 +142,7 @@ jobs:
   images:
     name: Images · lint, build, scan
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 40            # images lourdes : PyTorch et modèle de recherche
     permissions:
       contents: read
       security-events: write      # dépôt du rapport SARIF de Trivy dans l'onglet Security
@@ -388,7 +388,7 @@ jobs:
       - name: Démarrer la pile éphémère (secrets jetables)
         run: |
           for f in images/*.tar.gz; do docker load -i "$f"; done
-          $COMPOSE up -d --wait --wait-timeout 240
+          $COMPOSE up -d --wait --wait-timeout 420
           $COMPOSE ps
           mkdir -p rapports/zap && chmod 777 rapports/zap && cp tests/securite/zap-regles.tsv rapports/zap/
 
@@ -421,7 +421,7 @@ jobs:
 
       - name: Journaux de la pile en cas d'échec
         if: failure()
-        run: $COMPOSE logs --tail 100 api db objets
+        run: $COMPOSE logs --tail 100 migrations api db objets
 
       - name: Publier les rapports
         if: always()

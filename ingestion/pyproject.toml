@@ -3,7 +3,12 @@ name = "aipm-ingestion"
 version = "0.1.0"
 description = "Lecture, découpage et indexation des sources validées par le sponsor"
 requires-python = ">=3.12"
-dependencies = ["aipm-agents"]
+dependencies = [
+    "aipm-agents",
+    "openpyxl>=3.1.5",
+    "pymupdf>=2.2",
+    "python-docx>=1.2.0",
+]
 
 [tool.uv.sources]
 aipm-agents = { workspace = true }
