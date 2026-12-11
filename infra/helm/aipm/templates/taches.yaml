@@ -1,0 +1,182 @@
+# Tâches planifiées : ingestion (suspendue, lancée à la demande) et sauvegarde quotidienne.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: aipm-sources
+  labels:
+    {{- include "aipm.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep        # les sources de cours survivent à une désinstallation
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: {{ .Values.db.storageClass }}
+  resources:
+    requests: { storage: {{ .Values.ingestion.stockageSources }} }
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: aipm-ingestion
+  labels:
+    {{- include "aipm.labels" . | nindent 4 }}
+    app.kubernetes.io/component: ingestion
+spec:
+  schedule: {{ .Values.ingestion.planning | quote }}
+  timeZone: Europe/Paris
+  suspend: {{ .Values.ingestion.suspendue }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      ttlSecondsAfterFinished: 86400
+      template:
+        metadata:
+          labels:
+            {{- include "aipm.labels" . | nindent 12 }}
+            app.kubernetes.io/name: aipm-ingestion
+            aipm.ece/acces-db: "true"
+            aipm.ece/acces-objets: "true"
+          annotations:
+            {{- include "aipm.vault" (dict "root" $ "secrets" (include "aipm.secretsApi" . | fromJsonArray)) | nindent 12 }}
+        spec:
+          restartPolicy: Never
+          serviceAccountName: {{ .Values.serviceAccount.name }}
+          automountServiceAccountToken: true
+          enableServiceLinks: false
+          securityContext:
+            {{- include "aipm.securitePod" (dict "uid" 10001) | nindent 12 }}
+          containers:
+            - name: ingestion
+              image: {{ include "aipm.image" .Values.ingestion.image }}
+              env:
+                - { name: AIPM_ENV, value: {{ .Values.env | quote }} }
+                - { name: AIPM_SECRETS_DIR, value: /vault/secrets }
+                - { name: AIPM_REQUIRE_SECRETS, value: "1" }
+                - { name: MINIO_ENDPOINT, value: "aipm-objets:9000" }
+              resources:
+                {{- toYaml .Values.ingestion.resources | nindent 16 }}
+              securityContext:
+                {{- include "aipm.securiteConteneur" . | nindent 16 }}
+              volumeMounts:
+                - { name: sources, mountPath: /sources, readOnly: true }
+                - { name: tmp, mountPath: /tmp }
+          volumes:
+            - { name: sources, persistentVolumeClaim: { claimName: aipm-sources } }
+            - { name: tmp, emptyDir: {} }
+{{- if .Values.sauvegarde.enabled }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: aipm-sauvegardes
+  labels:
+    {{- include "aipm.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: {{ .Values.sauvegarde.storageClass }}
+  resources:
+    requests: { storage: {{ .Values.sauvegarde.stockage }} }
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: aipm-sauvegarde
+  labels:
+    {{- include "aipm.labels" . | nindent 4 }}
+    app.kubernetes.io/component: sauvegarde
+spec:
+  schedule: {{ .Values.sauvegarde.planning | quote }}
+  timeZone: Europe/Paris
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      ttlSecondsAfterFinished: 172800
+      template:
+        metadata:
+          labels:
+            {{- include "aipm.labels" . | nindent 12 }}
+            app.kubernetes.io/name: aipm-sauvegarde
+            aipm.ece/acces-db: "true"
+          annotations:
+            {{- include "aipm.vault" (dict "root" $ "secrets" (list (dict "n" "PGPASSWORD" "p" "db" "k" "password"))) | nindent 12 }}
+        spec:
+          restartPolicy: OnFailure
+          serviceAccountName: {{ .Values.serviceAccount.name }}
+          automountServiceAccountToken: true
+          enableServiceLinks: false
+          securityContext:
+            {{- include "aipm.securitePod" (dict "uid" 999) | nindent 12 }}
+          containers:
+            - name: pg-dump
+              image: {{ .Values.db.image }}
+              command:
+                - sh
+                - -ec
+                - |
+                  export PGPASSWORD="$(cat /vault/secrets/PGPASSWORD)"
+                  f="/sauvegardes/aipm-{{ .Values.env }}-$(date +%Y%m%d-%H%M%S).dump"
+                  pg_dump -h aipm-db -U aipm -d aipm --format=custom --compress=9 -f "$f"
+                  echo "OK $f ($(du -h "$f" | cut -f1))"
+                  find /sauvegardes -name '*.dump' -mtime +{{ .Values.sauvegarde.retentionJours }} -delete
+              resources:
+                {{- toYaml .Values.sauvegarde.resources | nindent 16 }}
+              securityContext:
+                {{- include "aipm.securiteConteneur" . | nindent 16 }}
+              volumeMounts:
+                - { name: sauvegardes, mountPath: /sauvegardes }
+                - { name: tmp, mountPath: /tmp }
+          volumes:
+            - { name: sauvegardes, persistentVolumeClaim: { claimName: aipm-sauvegardes } }
+            - { name: tmp, emptyDir: {} }
+{{- end }}
+---
+# Amorçage des volumes : local-path ne crée un volume qu'au premier pod qui le monte
+# (WaitForFirstConsumer). Sans ce Job, ceux des CronJobs resteraient « Pending » et
+# `helm upgrade --wait` échouerait dès la première installation.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: aipm-volumes-{{ .Release.Revision }}      # un Job est immuable : un nom par révision
+  labels:
+    {{- include "aipm.labels" . | nindent 4 }}
+    app.kubernetes.io/component: volumes
+spec:
+  backoffLimit: 2
+  ttlSecondsAfterFinished: 900
+  template:
+    metadata:
+      labels:
+        {{- include "aipm.labels" . | nindent 8 }}
+        app.kubernetes.io/name: aipm-volumes
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        {{- include "aipm.securitePod" (dict "uid" 999) | nindent 8 }}
+      containers:
+        - name: volumes
+          image: {{ .Values.db.image }}
+          command: ["true"]
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { memory: 32Mi }
+          securityContext:
+            {{- include "aipm.securiteConteneur" . | nindent 12 }}
+          volumeMounts:
+            - { name: sources, mountPath: /sources, readOnly: true }
+            {{- if .Values.sauvegarde.enabled }}
+            - { name: sauvegardes, mountPath: /sauvegardes, readOnly: true }
+            {{- end }}
+      volumes:
+        - { name: sources, persistentVolumeClaim: { claimName: aipm-sources } }
+        {{- if .Values.sauvegarde.enabled }}
+        - { name: sauvegardes, persistentVolumeClaim: { claimName: aipm-sauvegardes } }
+        {{- end }}

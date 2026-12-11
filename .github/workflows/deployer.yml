@@ -1,0 +1,108 @@
+# =============================================================================
+# Déploiement d'une release sur le cluster K3s (appelé par cd.yml, jamais lancé seul).
+# Secrets et approbation viennent de l'environnement GitHub « staging » ou « production ».
+# =============================================================================
+name: Déployer
+
+on:
+  workflow_call:
+    inputs:
+      environnement:
+        description: staging ou prod (namespace aipm-<env>, fichier values-<env>.yaml)
+        required: true
+        type: string
+      version:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  garde:
+    name: Approbation exigée en production
+    if: inputs.environnement == 'prod'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    steps:
+      - name: Refuser un environnement « production » sans approbateur
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          regles=$(gh api "repos/$GITHUB_REPOSITORY/environments/production" --jq '[.protection_rules[].type] | join(" ")')
+          case " $regles " in
+            *" required_reviewers "*) echo "Approbation obligatoire : oui" ;;
+            *) echo "::error::L'environnement « production » n'exige aucune approbation (Settings > Environments)."; exit 1 ;;
+          esac
+
+  deployer:
+    name: Helm et smoke tests
+    needs: garde
+    if: ${{ !cancelled() && (needs.garde.result == 'success' || (inputs.environnement == 'staging' && needs.garde.result == 'skipped')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment:
+      name: ${{ inputs.environnement == 'prod' && 'production' || 'staging' }}
+      url: ${{ steps.domaine.outputs.url }}
+    # Même groupe que exploitation.yml : jamais deux opérations à la fois sur un environnement.
+    concurrency:
+      group: cluster-${{ inputs.environnement }}
+      cancel-in-progress: false
+    env:
+      ENVIRONNEMENT: ${{ inputs.environnement }}
+      NS: aipm-${{ inputs.environnement }}
+      VERSION: ${{ inputs.version }}
+      VALEURS: infra/helm/aipm/values-${{ inputs.environnement }}.yaml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+
+      - name: Domaine de l'environnement
+        id: domaine
+        run: echo "url=https://$(yq '.domaine' "$VALEURS")" >> "$GITHUB_OUTPUT"
+
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.3
+
+      - name: Ouvrir l'accès au cluster
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          KUBE_TOKEN: ${{ secrets.KUBE_TOKEN }}
+          KUBE_CA: ${{ secrets.KUBE_CA }}
+        run: sh infra/scripts/tunnel-cluster.sh
+
+      - name: helm upgrade (retour automatique si les pods ne deviennent pas prêts)
+        id: helm
+        run: |
+          helm upgrade --install aipm infra/helm/aipm --namespace "$NS" \
+            -f "$VALEURS" -f release/release-values.yaml \
+            --rollback-on-failure --wait=watcher --timeout 8m \
+            --history-max 10 --description "$VERSION"
+          kubectl -n "$NS" rollout status deployment/aipm-api --timeout=180s
+          helm -n "$NS" history aipm --max 5
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Smoke tests sur le vrai domaine
+        id: smoke
+        env:
+          API_URL: ${{ steps.domaine.outputs.url }}/api
+          UV_FROZEN: "1"
+        run: uv run pytest tests/services -q -k "test_sante or openapi or refuse or entetes"
+
+      - name: Smoke tests KO, retour à la révision précédente
+        if: failure() && steps.smoke.outcome == 'failure'
+        run: |
+          helm -n "$NS" rollback aipm --wait --timeout 8m
+          helm -n "$NS" history aipm --max 3

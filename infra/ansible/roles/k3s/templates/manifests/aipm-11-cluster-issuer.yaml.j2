@@ -1,0 +1,16 @@
+# Émetteur Let's Encrypt (défi HTTP-01 via Traefik). Réappliqué par K3s jusqu'à ce que
+# les CRD de cert-manager existent.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    email: "{{ aipm_acme_email }}"
+    privateKeySecretRef:
+      name: letsencrypt-compte
+    solvers:
+      - http01:
+          ingress:
+            ingressClassName: traefik

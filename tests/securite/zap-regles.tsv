@@ -1,0 +1,10 @@
+# Règles OWASP ZAP (scan d'API). Format : id<TAB>action<TAB>commentaire. Action : IGNORE, INFO, WARN, FAIL.
+10021	WARN	X-Content-Type-Options : ajouté par Traefik, exigé sur le site déployé par test_entetes_de_securite
+10038	WARN	Content-Security-Policy (porté par Traefik en prod, absent du conteneur seul)
+10035	IGNORE	HSTS : ajouté par Traefik en HTTPS, non applicable au scan interne en HTTP
+10036	FAIL	En-tête Server qui divulgue la version
+40012	FAIL	XSS réfléchi
+40014	FAIL	XSS persistant
+40018	FAIL	Injection SQL
+90019	FAIL	Injection de code côté serveur
+90020	FAIL	Injection de commande

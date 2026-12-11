@@ -1,0 +1,12 @@
+AIPM {{ .Chart.AppVersion }} déployé dans {{ .Release.Namespace }} (env : {{ .Values.env }}).
+
+  API          : https://{{ .Values.domaine }}/api/health   (doc : /api/docs)
+{{- if .Values.frontend.enabled }}
+  Interface    : https://{{ .Values.domaine }}/
+{{- end }}
+  Image API    : {{ include "aipm.image" .Values.api.image }}
+
+État :          kubectl -n {{ .Release.Namespace }} get pods,ingress
+Historique :    helm -n {{ .Release.Namespace }} history {{ .Release.Name }}
+Retour arrière: helm -n {{ .Release.Namespace }} rollback {{ .Release.Name }} --wait
+Ingestion :     kubectl -n {{ .Release.Namespace }} create job --from=cronjob/aipm-ingestion ingestion-$(date +%s)

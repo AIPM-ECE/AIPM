@@ -1,0 +1,57 @@
+# Vault (stockage raft, un nœud) + Vault Agent Injector. UI désactivée.
+# Jamais exposé sur Internet : les pods l'atteignent dans le cluster, les Owners par kubectl.
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: vault
+  namespace: kube-system
+spec:
+  repo: https://helm.releases.hashicorp.com
+  chart: vault
+  version: "{{ k3s_charts.vault }}"
+  targetNamespace: vault
+  valuesContent: |-
+    global:
+      enabled: true
+    ui:
+      enabled: false
+    injector:
+      enabled: true
+      agentImage:
+        repository: "{{ k3s_vault_image.split(':')[0] }}"
+        tag: "{{ k3s_vault_image.split(':')[1] }}"
+    server:
+      image:
+        repository: "{{ k3s_vault_image.split(':')[0] }}"
+        tag: "{{ k3s_vault_image.split(':')[1] }}"
+      authDelegator:
+        enabled: true
+      resources:
+        requests: { cpu: 50m, memory: 128Mi }
+        limits: { memory: 512Mi }
+      dataStorage:
+        enabled: true
+        size: 5Gi
+        storageClass: local-path
+      auditStorage:
+        enabled: true
+        size: 2Gi
+        storageClass: local-path
+      ha:
+        enabled: true
+        replicas: 1
+        raft:
+          enabled: true
+          setNodeId: true
+          config: |
+            ui = false
+            disable_mlock = true
+            listener "tcp" {
+              address         = "[::]:8200"
+              cluster_address = "[::]:8201"
+              tls_disable     = 1
+            }
+            storage "raft" {
+              path = "/vault/data"
+            }
+            service_registration "kubernetes" {}

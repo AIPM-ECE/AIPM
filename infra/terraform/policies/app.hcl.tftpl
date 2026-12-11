@@ -1,0 +1,4 @@
+# Pods de l'environnement « ${env} » : lecture seule de LEURS secrets, rien d'autre.
+path "kv/data/aipm/${env}/*" {
+  capabilities = ["read"]
+}

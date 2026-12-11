@@ -1,0 +1,209 @@
+# =============================================================================
+# Livraison continue AIPM (GitHub Actions)
+#
+#   push sur develop : CI complète -> images sur GHCR -> STAGING (automatique)
+#   push sur main    : CI complète -> images sur GHCR -> approbation d'un Owner -> PRODUCTION
+#
+#   * on publie EXACTEMENT les images testées par la CI (transmises en artefacts, jamais
+#     reconstruites), puis on déploie par digest (immuable) ;
+#   * l'approbation est celle de l'environnement GitHub « production » ;
+#   * un déploiement raté est annulé par Helm, des smoke tests ratés déclenchent un rollback.
+#
+# Tant que la variable de dépôt DEPLOIEMENT_ACTIF ne vaut pas « true » (VPS pas encore prêt),
+# les images sont publiées mais rien n'est déployé. Réglages : docs/EXPLOITATION.md, étape 3.5.
+# =============================================================================
+name: CD
+
+on:
+  push:
+    branches: [develop, main]
+
+# Les livraisons d'une même branche s'enchaînent, sans jamais interrompre un déploiement.
+concurrency:
+  group: cd-${{ github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+
+  # ---------------------------------------------------------------------------
+  publier:
+    name: Publier les images (GHCR)
+    needs: ci
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+      id-token: write             # signature de la provenance (Sigstore), sans aucune clé à gérer
+      attestations: write
+    env:
+      REGISTRE: ghcr.io/aipm-ece
+      AVEC_FRONTEND: ${{ needs.ci.outputs.frontend }}
+    outputs:
+      version: ${{ steps.push.outputs.version }}
+    steps:
+      - name: Récupérer les images testées
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: image-*
+          path: images
+          merge-multiple: true
+
+      - name: Se connecter à GHCR
+        env:
+          JETON: ${{ github.token }}
+        run: printf '%s' "$JETON" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Publier et relever les digests
+        id: push
+        run: |
+          # GHCR répond parfois une erreur passagère (« unknown blob ») : 4 essais espacés.
+          pousser() {
+            for essai in 1 2 3 4; do
+              if docker push -q "$1"; then return 0; fi
+              echo "::warning::Envoi de $1 raté (essai $essai sur 4)"
+              if [ "$essai" -lt 4 ]; then sleep "$((essai * 10))"; fi
+            done
+            echo "::error::Envoi de $1 impossible"; return 1
+          }
+          version="${GITHUB_REF_NAME}-${GITHUB_RUN_NUMBER}-${GITHUB_SHA::12}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          services="api ingestion"
+          if [ "$AVEC_FRONTEND" = "true" ]; then services="$services frontend"; fi
+          echo "### Images $version" >> "$GITHUB_STEP_SUMMARY"
+          for s in $services; do
+            docker load -i "images/image-$s.tar.gz"
+            depot="$REGISTRE/aipm-$s"
+            docker tag "aipm-$s:ci" "$depot:$version"
+            docker tag "aipm-$s:ci" "$depot:$GITHUB_REF_NAME"      # étiquette mobile, pour information
+            pousser "$depot:$version"
+            pousser "$depot:$GITHUB_REF_NAME"
+            digest=$(docker buildx imagetools inspect "$depot:$version" --format '{{json .Manifest.Digest}}' | tr -d '"')
+            [[ "$digest" == sha256:* ]] || { echo "::error::digest illisible pour $depot"; exit 1; }
+            echo "$s=$digest" >> "$GITHUB_OUTPUT"
+            echo "- \`$depot@$digest\`" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+      - name: Attester la provenance (api)
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.REGISTRE }}/aipm-api
+          subject-digest: ${{ steps.push.outputs.api }}
+          push-to-registry: true
+
+      - name: Attester la provenance (ingestion)
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.REGISTRE }}/aipm-ingestion
+          subject-digest: ${{ steps.push.outputs.ingestion }}
+          push-to-registry: true
+
+      - name: Attester la provenance (frontend)
+        if: env.AVEC_FRONTEND == 'true'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.REGISTRE }}/aipm-frontend
+          subject-digest: ${{ steps.push.outputs.frontend }}
+          push-to-registry: true
+
+      - name: Valeurs Helm de la release (images par digest)
+        env:
+          API: ${{ steps.push.outputs.api }}
+          INGESTION: ${{ steps.push.outputs.ingestion }}
+          FRONTEND: ${{ steps.push.outputs.frontend }}
+        run: |
+          mkdir -p release
+          cat > release/release-values.yaml <<EOF
+          # ${{ steps.push.outputs.version }} (commit $GITHUB_SHA)
+          api:
+            image: { repository: "$REGISTRE/aipm-api", digest: "$API" }
+          ingestion:
+            image: { repository: "$REGISTRE/aipm-ingestion", digest: "$INGESTION" }
+          frontend:
+            enabled: ${AVEC_FRONTEND:-false}
+            image: { repository: "$REGISTRE/aipm-frontend", digest: "$FRONTEND" }
+          EOF
+          cat release/release-values.yaml
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: release/release-values.yaml
+          retention-days: 90
+
+  # ---------------------------------------------------------------------------
+  staging:
+    name: Staging
+    needs: publier
+    if: github.ref_name == 'develop' && vars.DEPLOIEMENT_ACTIF == 'true'
+    uses: ./.github/workflows/deployer.yml
+    permissions:
+      contents: read
+      actions: read
+    with:
+      environnement: staging
+      version: ${{ needs.publier.outputs.version }}
+    secrets: inherit
+
+  production:
+    name: Production
+    needs: publier
+    if: github.ref_name == 'main' && vars.DEPLOIEMENT_ACTIF == 'true'
+    uses: ./.github/workflows/deployer.yml
+    permissions:
+      contents: read
+      actions: read
+    with:
+      environnement: prod
+      version: ${{ needs.publier.outputs.version }}
+    secrets: inherit
+
+  # ---------------------------------------------------------------------------
+  # E-mail en cas d'échec, de retour au vert ou de déploiement réussi. Sans secrets SMTP_* :
+  # ignoré. (GitHub prévient déjà lui-même les approbateurs et l'auteur du push.)
+  notifier:
+    name: Notifier par e-mail
+    needs: [ci, publier, staging, production]
+    if: always() && !cancelled()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Envoyer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ECHEC: ${{ contains(needs.*.result, 'failure') }}
+          DEPLOYE: ${{ needs.staging.result == 'success' || needs.production.result == 'success' }}
+          VERSION: ${{ needs.publier.outputs.version }}
+          SMTP_HOTE: ${{ secrets.SMTP_HOTE }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          SMTP_DE: ${{ secrets.SMTP_DE }}
+          SMTP_A: ${{ secrets.SMTP_A }}
+        run: |
+          precedent=$(gh run list -R "$GITHUB_REPOSITORY" --workflow cd.yml --branch "$GITHUB_REF_NAME" \
+            --status completed --limit 1 --json conclusion --jq '.[0].conclusion // ""')
+          if [ "$ECHEC" = "true" ]; then titre="Échec de la livraison"
+          elif [ "$precedent" = "failure" ]; then titre="Livraison rétablie"
+          elif [ "$DEPLOYE" = "true" ]; then titre="Déploiement réussi"
+          else echo "Rien à signaler."; exit 0; fi
+          sh infra/scripts/notifier.sh "$titre : $GITHUB_REF_NAME #$GITHUB_RUN_NUMBER" \
+            "Version : ${VERSION:-non publiée}
+          Détail : $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

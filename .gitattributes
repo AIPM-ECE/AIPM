@@ -1,0 +1,20 @@
+# Fins de ligne LF partout (dépôt et copie de travail), y compris sous Windows : un script
+# shell ou un Dockerfile en CRLF casse les conteneurs Linux (« exec format error », « \r »).
+* text=auto eol=lf
+
+*.sh     text eol=lf
+*.ps1    text eol=lf
+*.bat    text eol=crlf
+*.cmd    text eol=crlf
+
+# Binaires : jamais de conversion ni de diff texte.
+*.png    binary
+*.jpg    binary
+*.jpeg   binary
+*.gif    binary
+*.ico    binary
+*.pdf    binary
+*.docx   binary
+*.pptx   binary
+*.xlsx   binary
+*.woff2  binary

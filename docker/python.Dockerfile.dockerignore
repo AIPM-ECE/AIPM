@@ -1,0 +1,21 @@
+# Fichier d'exclusion propre à docker/python.Dockerfile (BuildKit le prend en priorité
+# sur le .dockerignore racine). Même liste blanche que /.dockerignore.
+*
+
+!pyproject.toml
+!uv.lock
+!.python-version
+!agents/pyproject.toml
+!agents/src/
+!backend/pyproject.toml
+!backend/src/
+!ingestion/pyproject.toml
+!ingestion/src/
+!docker/entrypoint.sh
+
+**/__pycache__
+**/*.py[cod]
+**/.env
+**/.env.*
+**/*.pem
+**/*.key

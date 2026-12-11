@@ -43,7 +43,9 @@ IA             Ingestion des sources · Recherche RAG · Garde-fous · LLM (Deep
                                    │
 Données        PostgreSQL · pgvector · MinIO (S3) · Journal et RGPD
                                    │
-Qualité        Évaluation continue (60 questions) · Docker Compose · GitHub Actions
+Qualité        Évaluation continue (60 questions) · GitHub Actions (CI/CD)
+                                   │
+Exploitation   Kubernetes (K3s) · Vault · Prometheus · Grafana
 ```
 
 **Le parcours d'une question en 6 étapes :**
@@ -63,7 +65,8 @@ Qualité        Évaluation continue (60 questions) · Docker Compose · GitHub 
 | Agents et RAG | Python 3.12 (uv) · multilingual-e5-base · PyMuPDF · python-docx |
 | Données | PostgreSQL + pgvector · fichiers sur MinIO |
 | LLM | API DeepSeek, température 0, budget plafonné |
-| Qualité et déploiement | pytest (60 questions) · Docker Compose · GitHub Actions · VPS |
+| Qualité et déploiement | pytest (60 questions) · GitHub Actions (CI/CD) · CodeQL · Trivy · OWASP ZAP · Selenium |
+| Exploitation | Kubernetes (K3s) sur VPS · Helm · Traefik · cert-manager · Vault · Terraform · Ansible · Prometheus/Grafana · GitHub Container Registry |
 
 ## Mesure de la qualité
 
@@ -79,9 +82,11 @@ AIPM/
 ├── ingestion/         → découpage et indexation des sources
 ├── integration/       → Moodle (base de Boostcamp), LTI 1.3, format Boostcamp
 ├── eval/              → jeu de test des 60 questions (pytest)
-├── infra/             → Docker Compose, configuration du VPS
+├── infra/             → Helm (K3s), Ansible, Terraform, scripts, Compose de test (exploitation)
+├── docker/            → Dockerfiles optimisés (multi-stage, non-root, sans secret)
+├── tests/             → tests de services, E2E Selenium, règles DAST
 ├── docs/              → documentation de l'équipe
-└── .github/workflows/ → intégration continue
+└── .github/workflows/ → CI, livraison (CD), exploitation
 ```
 
 ## Démarrage rapide
@@ -96,14 +101,16 @@ uv run uvicorn aipm_backend.main:app --reload    # API sur http://localhost:8000
 
 Le contrat des routes est dans [docs/CONTRAT_API.md](docs/CONTRAT_API.md).
 
-Avec Docker (quand `infra/` sera prêt) :
+Avec Docker Desktop (mêmes images que la production, secrets locaux générés au démarrage) :
 
 ```bash
 git clone https://github.com/AIPM-ECE/AIPM.git
-cd AIPM
-cp .env.example .env      # puis renseigner les clés en local, jamais dans Git
-docker compose up
+cd AIPM/infra/compose
+docker compose --env-file local.env -f compose.yaml -f compose.build.yaml up --build --wait
+# API : http://localhost:8000/docs
 ```
+
+Exploitation, CI/CD et déploiement : [infra/README.md](infra/README.md), [docs/ARCHITECTURE_DEVOPS.md](docs/ARCHITECTURE_DEVOPS.md), [docs/EXPLOITATION.md](docs/EXPLOITATION.md).
 
 ## Contribuer
 

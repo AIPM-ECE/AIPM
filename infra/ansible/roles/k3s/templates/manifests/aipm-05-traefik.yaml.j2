@@ -1,0 +1,25 @@
+# Réglages du Traefik intégré à K3s : HTTP -> HTTPS, journaux d'accès JSON, pas de télémétrie.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    global:
+      checkNewVersion: false
+      sendAnonymousUsage: false
+    ports:
+      web:
+        http:
+          redirections:
+            entryPoint:
+              to: websecure
+              scheme: https
+              permanent: true
+    accessLog:
+      enabled: true
+      format: json
+    providers:
+      kubernetesCRD:
+        allowCrossNamespace: false

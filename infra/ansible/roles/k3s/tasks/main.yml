@@ -1,0 +1,108 @@
+---
+- name: Réglages noyau exigés par protect-kernel-defaults
+  ansible.posix.sysctl:
+    name: "{{ item.nom }}"
+    value: "{{ item.valeur }}"
+    sysctl_file: /etc/sysctl.d/90-k3s.conf
+    reload: true
+  loop:
+    - { nom: vm.panic_on_oom, valeur: "0" }
+    - { nom: vm.overcommit_memory, valeur: "1" }
+    - { nom: kernel.panic, valeur: "10" }
+    - { nom: kernel.panic_on_oops, valeur: "1" }
+
+- name: Dossier de configuration K3s
+  ansible.builtin.file:
+    path: /etc/rancher/k3s
+    state: directory
+    mode: "0700"
+
+- name: Configuration K3s (chiffrement des secrets, audit, snapshots etcd)
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/rancher/k3s/{{ item }}"
+    mode: "0600"
+  loop: [config.yaml, audit.yaml]
+  notify: Redémarrer k3s
+
+- name: Version de K3s installée
+  ansible.builtin.command: /usr/local/bin/k3s --version
+  register: k3s_installe
+  changed_when: false
+  failed_when: false
+
+- name: Télécharger le script d'installation de la version épinglée
+  ansible.builtin.get_url:
+    url: "https://raw.githubusercontent.com/k3s-io/k3s/{{ k3s_version }}/install.sh"
+    dest: /usr/local/sbin/k3s-install.sh
+    mode: "0700"
+  when: k3s_version not in (k3s_installe.stdout | default(''))
+
+- name: Installer ou mettre à jour K3s (binaire vérifié par SHA-256 par le script)
+  ansible.builtin.command: /usr/local/sbin/k3s-install.sh
+  environment:
+    INSTALL_K3S_VERSION: "{{ k3s_version }}"
+    INSTALL_K3S_EXEC: server
+  changed_when: true
+  when: k3s_version not in (k3s_installe.stdout | default(''))
+
+- name: Pare-feu - trafic interne du cluster (pods et services)
+  community.general.ufw:
+    rule: allow
+    from_ip: "{{ item }}"
+  loop: ["{{ k3s_pod_cidr }}", "{{ k3s_service_cidr }}"]
+
+- name: Attendre que le nœud soit prêt
+  ansible.builtin.command: /usr/local/bin/k3s kubectl wait --for=condition=Ready node --all --timeout=300s
+  changed_when: false
+
+- name: Composants de la plateforme (déployés par le contrôleur Helm intégré à K3s)
+  ansible.builtin.template:
+    src: "manifests/{{ item }}.j2"
+    dest: "{{ k3s_manifests_dir }}/{{ item }}"
+    mode: "0600"
+  loop:
+    - aipm-00-namespaces.yaml
+    - aipm-05-traefik.yaml
+    - aipm-10-cert-manager.yaml
+    - aipm-11-cluster-issuer.yaml
+    - aipm-20-vault.yaml
+    - aipm-30-monitoring.yaml
+    - aipm-31-tableau-de-bord.yaml
+    - aipm-40-cicd.yaml
+
+- name: Attendre le namespace monitoring
+  ansible.builtin.command: /usr/local/bin/k3s kubectl get namespace monitoring
+  register: k3s_ns_monitoring
+  until: k3s_ns_monitoring.rc == 0
+  retries: 30
+  delay: 5
+  changed_when: false
+
+- name: Mot de passe admin Grafana (généré une fois, jamais écrit sur disque)
+  ansible.builtin.shell: |
+    set -o pipefail
+    if ! /usr/local/bin/k3s kubectl -n monitoring get secret grafana-admin >/dev/null 2>&1; then
+      /usr/local/bin/k3s kubectl -n monitoring create secret generic grafana-admin \
+        --from-literal=admin-user=admin \
+        --from-literal=admin-password="$(openssl rand -base64 24 | tr -d '\n')"
+      echo cree
+    fi
+  args:
+    executable: /bin/bash
+  register: k3s_grafana
+  changed_when: "'cree' in k3s_grafana.stdout"
+  no_log: true
+
+- name: Configuration initiale d'Alertmanager (sans envoi, jusqu'à alertes-email.sh)
+  ansible.builtin.shell: |
+    set -o pipefail
+    if ! /usr/local/bin/k3s kubectl -n monitoring get secret alertmanager-aipm >/dev/null 2>&1; then
+      printf 'route: { receiver: silence }\nreceivers: [{ name: silence }]\n' |
+        /usr/local/bin/k3s kubectl -n monitoring create secret generic alertmanager-aipm \
+          --from-file=alertmanager.yaml=/dev/stdin
+    fi
+  args:
+    executable: /bin/bash
+  register: k3s_alertmanager
+  changed_when: "'created' in k3s_alertmanager.stdout"
