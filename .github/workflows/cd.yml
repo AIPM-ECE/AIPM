@@ -67,6 +67,15 @@ jobs:
       - name: Publier et relever les digests
         id: push
         run: |
+          # GHCR répond parfois une erreur passagère (« unknown blob ») : 4 essais espacés.
+          pousser() {
+            for essai in 1 2 3 4; do
+              if docker push -q "$1"; then return 0; fi
+              echo "::warning::Envoi de $1 raté (essai $essai sur 4)"
+              if [ "$essai" -lt 4 ]; then sleep "$((essai * 10))"; fi
+            done
+            echo "::error::Envoi de $1 impossible"; return 1
+          }
           version="${GITHUB_REF_NAME}-${GITHUB_RUN_NUMBER}-${GITHUB_SHA::12}"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           services="api ingestion"
@@ -77,8 +86,8 @@ jobs:
             depot="$REGISTRE/aipm-$s"
             docker tag "aipm-$s:ci" "$depot:$version"
             docker tag "aipm-$s:ci" "$depot:$GITHUB_REF_NAME"      # étiquette mobile, pour information
-            docker push -q "$depot:$version"
-            docker push -q "$depot:$GITHUB_REF_NAME"
+            pousser "$depot:$version"
+            pousser "$depot:$GITHUB_REF_NAME"
             digest=$(docker buildx imagetools inspect "$depot:$version" --format '{{json .Manifest.Digest}}' | tr -d '"')
             [[ "$digest" == sha256:* ]] || { echo "::error::digest illisible pour $depot"; exit 1; }
             echo "$s=$digest" >> "$GITHUB_OUTPUT"

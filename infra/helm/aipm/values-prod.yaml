@@ -1,4 +1,4 @@
 env: prod
-domaine: aipm.example.fr
+domaine: aipm.dajbinaries.tech
 api:
   autoscaling: { enabled: true, min: 1, max: 2, cpuCible: 70 }

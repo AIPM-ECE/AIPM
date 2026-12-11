@@ -36,7 +36,7 @@ services:
   # ---------------------------------------------------------------------------
   # Remplace Vault en local/CI : génère des secrets jetables au format attendu par les images.
   secrets:
-    image: ${ALPINE_IMAGE:-alpine:3.22}
+    image: ${ALPINE_IMAGE:-alpine:3.25}
     user: "100:1000"
     network_mode: none
     environment:
@@ -69,7 +69,7 @@ services:
   # ---------------------------------------------------------------------------
   db:
     <<: *durci
-    image: ${DB_IMAGE:-pgvector/pgvector:0.8.1-pg16}
+    image: ${DB_IMAGE:-pgvector/pgvector:0.8.7-pg16}
     user: "999:999"
     command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements"]   # comme dans le chart
     depends_on:

@@ -6,7 +6,7 @@
 
 # Environnement : fixe le rôle Vault (aipm-<env>) et le chemin des secrets (kv/aipm/<env>/...).
 env: staging
-domaine: staging.aipm.example.fr
+domaine: staging.aipm.dajbinaries.tech
 
 serviceAccount:
   name: aipm
@@ -74,7 +74,7 @@ ingestion:
     limits: { memory: 2Gi }
 
 db:
-  image: pgvector/pgvector:0.8.1-pg16
+  image: pgvector/pgvector:0.8.7-pg16
   stockage: 10Gi
   storageClass: local-path
   resources:
