@@ -36,7 +36,7 @@ services:
   # ---------------------------------------------------------------------------
   # Remplace Vault en local/CI : génère des secrets jetables au format attendu par les images.
   secrets:
-    image: ${ALPINE_IMAGE:-alpine:3.22}
+    image: ${ALPINE_IMAGE:-alpine:3.25}
     user: "100:1000"
     network_mode: none
     environment:
