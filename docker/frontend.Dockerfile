@@ -21,9 +21,14 @@ RUN --mount=type=bind,source=package.json,target=package.json \
 
 # --- build
 FROM ${NODE_IMAGE} AS build
+# Espace projet interrogé par l'interface (POST /api/projects/{id}/ask). L'API attend un entier :
+# la valeur « demo » du mode local donnerait une erreur 422. Le projet n° 1 doit exister dans
+# chaque environnement (POST /api/projects la première fois).
+ARG NEXT_PUBLIC_PROJECT_ID=1
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1 \
-    NEXT_PUBLIC_API_URL=/api
+    NEXT_PUBLIC_API_URL=/api \
+    NEXT_PUBLIC_PROJECT_ID=${NEXT_PUBLIC_PROJECT_ID}
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npm run build && test -f .next/standalone/server.js \
