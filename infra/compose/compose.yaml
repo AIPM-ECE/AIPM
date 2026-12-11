@@ -53,7 +53,7 @@ services:
         printf '%s' "$$DB_PWD"  > db/POSTGRES_PASSWORD
         printf '%s' "$$S3_USER" > objets/MINIO_ROOT_USER
         printf '%s' "$$S3_PWD"  > objets/MINIO_ROOT_PASSWORD
-        printf 'postgresql://aipm:%s@db:5432/aipm' "$$DB_PWD" > api/DATABASE_URL
+        printf 'postgresql+psycopg://aipm:%s@db:5432/aipm' "$$DB_PWD" > api/DATABASE_URL
         printf '%s' "$$S3_USER" > api/MINIO_ACCESS_KEY
         printf '%s' "$$S3_PWD"  > api/MINIO_SECRET_KEY
         printf '%s' "$${LLM_API_KEY_LOCAL:-ci-factice-$$(alea 16)}" > api/LLM_API_KEY
@@ -110,11 +110,30 @@ services:
     read_only: true
 
   # ---------------------------------------------------------------------------
+  # Met la base au dernier schéma, puis s'arrête ; l'API attend sa réussite.
+  migrations:
+    <<: *durci
+    restart: "no"
+    image: ${API_IMAGE:?API_IMAGE manquant}
+    command: ["python", "/app/migrer.py"]
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      AIPM_REQUIRE_SECRETS: "1"
+      AIPM_SECRETS_DIR: /run/secrets/aipm
+    volumes:
+      - { type: volume, source: secrets, target: /run/secrets/aipm, read_only: true, volume: { subpath: api } }
+    networks: [backend]
+    read_only: true
+    tmpfs: [/tmp]
+
+  # ---------------------------------------------------------------------------
   api:
     <<: *durci
     image: ${API_IMAGE:?API_IMAGE manquant}
     depends_on:
       db: { condition: service_healthy }
+      migrations: { condition: service_completed_successfully }
       objets: { condition: service_started }
     environment:
       AIPM_ENV: ${AIPM_ENV:-ci}
@@ -122,7 +141,6 @@ services:
       AIPM_SECRETS_DIR: /run/secrets/aipm
       LLM_BASE_URL: ${LLM_BASE_URL:-http://127.0.0.1:9}   # CI : aucun appel réel au LLM
       LLM_MODEL: deepseek-chat
-      SEUIL_CONFIANCE: "0.5"
       MINIO_ENDPOINT: objets:9000
     volumes:
       - { type: volume, source: secrets, target: /run/secrets/aipm, read_only: true, volume: { subpath: api } }
@@ -147,6 +165,7 @@ services:
     image: ${INGESTION_IMAGE:-aipm-ingestion:local}
     depends_on:
       db: { condition: service_healthy }
+      migrations: { condition: service_completed_successfully }
     environment:
       AIPM_REQUIRE_SECRETS: "1"
       AIPM_SECRETS_DIR: /run/secrets/aipm

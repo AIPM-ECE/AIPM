@@ -18,6 +18,10 @@ services:
     image: aipm-api:local
     ports: ["127.0.0.1:8000:8000"]
 
+  migrations:                  # même image que l'API, construite ci-dessus
+    image: aipm-api:local
+    pull_policy: never
+
   frontend:
     build:
       context: ../../frontend

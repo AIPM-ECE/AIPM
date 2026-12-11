@@ -11,7 +11,11 @@
 !backend/src/
 !ingestion/pyproject.toml
 !ingestion/src/
+!ingestion/catalogue.toml
+!alembic.ini
+!migrations/
 !docker/entrypoint.sh
+!docker/migrer.py
 
 **/__pycache__
 **/*.py[cod]

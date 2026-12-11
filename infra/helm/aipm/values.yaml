@@ -27,20 +27,27 @@ api:
     repository: ghcr.io/aipm-ece/aipm-api
     digest: ""          # fourni par le workflow CD (sha256:...)
     tag: ""             # repli si pas de digest (déconseillé)
-  replicas: 2
+  # Chaque pod charge le modèle de recherche (mesuré : 1,2 Gio au repos, 1,8 Gio au plus fort avec
+  # 20 questions simultanées). Un seul pod par défaut pour tenir dans 8 Go ; les mises à jour restent
+  # sans coupure (un pod de plus pendant la bascule). Avec 16 Go : passer min à 2.
+  replicas: 1
   autoscaling:
     enabled: true
-    min: 2
-    max: 4
+    min: 1
+    max: 2
     cpuCible: 70
   resources:
-    requests: { cpu: 100m, memory: 256Mi }
-    limits: { memory: 768Mi }        # pas de limite CPU : évite le bridage, la requête garantit le minimum
+    requests: { cpu: 500m, memory: 1280Mi }
+    limits: { memory: 2Gi }          # pas de limite CPU : évite le bridage, la requête garantit le minimum
+  migrations:
+    resources:
+      requests: { cpu: 50m, memory: 128Mi }
+      limits: { memory: 384Mi }
   llm:
     baseUrl: https://api.deepseek.com
     modele: deepseek-chat
     temperature: "0"
-  seuilConfiance: "0.5"
+  seuilConfiance: "0.79"   # même valeur que agents/src/aipm_agents/config.py
 
 frontend:
   enabled: false        # activé dès que frontend/ contient l'application Next.js
@@ -63,8 +70,8 @@ ingestion:
   suspendue: true
   stockageSources: 5Gi
   resources:
-    requests: { cpu: 250m, memory: 512Mi }
-    limits: { memory: 1536Mi }
+    requests: { cpu: 250m, memory: 1Gi }
+    limits: { memory: 2Gi }
 
 db:
   image: pgvector/pgvector:0.8.1-pg16

@@ -35,6 +35,21 @@ spec:
       securityContext:
         {{- include "aipm.securitePod" (dict "uid" 10001) | nindent 8 }}
       terminationGracePeriodSeconds: 30
+      initContainers:
+        # Met la base au dernier schéma avant l'API ; un verrou évite deux migrations à la fois.
+        - name: migrations
+          image: {{ include "aipm.image" .Values.api.image }}
+          imagePullPolicy: IfNotPresent
+          command: ["/usr/local/bin/aipm-entrypoint", "python", "/app/migrer.py"]
+          env:
+            - { name: AIPM_SECRETS_DIR, value: /vault/secrets }
+            - { name: AIPM_REQUIRE_SECRETS, value: "1" }
+          resources:
+            {{- toYaml .Values.api.migrations.resources | nindent 12 }}
+          securityContext:
+            {{- include "aipm.securiteConteneur" . | nindent 12 }}
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
       containers:
         - name: api
           image: {{ include "aipm.image" .Values.api.image }}
@@ -54,7 +69,7 @@ spec:
           startupProbe:
             httpGet: { path: /health, port: http }
             periodSeconds: 3
-            failureThreshold: 20
+            failureThreshold: 60      # 3 min : le modèle de recherche est chargé au démarrage
           readinessProbe:
             httpGet: { path: /health, port: http }
             periodSeconds: 10

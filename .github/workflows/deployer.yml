@@ -99,7 +99,8 @@ jobs:
         env:
           API_URL: ${{ steps.domaine.outputs.url }}/api
           UV_FROZEN: "1"
-        run: uv run pytest tests/services -q -k "test_sante or openapi or refuse or entetes"
+        # Tests valables quel que soit l'index : un refus attendu deviendrait faux une fois les cours indexés.
+        run: uv run pytest tests/services -q -k "test_sante or openapi or rejette or entetes"
 
       - name: Smoke tests KO, retour à la révision précédente
         if: failure() && steps.smoke.outcome == 'failure'

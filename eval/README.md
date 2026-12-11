@@ -7,6 +7,7 @@
 | Fichier | Rôle |
 |---|---|
 | `questions/questions.csv` | Les 60 questions : 50 de gestion de projet, 10 hors périmètre |
+| `questions/questions_recherche.csv` | 6 questions pour mesurer la recherche : `mesurer_recherche.py --fichier eval/questions/questions_recherche.csv` |
 | `evaluer.py` | Rejoue les questions contre l'API et calcule les indicateurs |
 | `tests/` | Vérifie le format du jeu et la notation (lancé par la CI, sans API) |
 | `resultats/` | Les résultats de chaque version, pour comparer |
