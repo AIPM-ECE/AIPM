@@ -132,7 +132,7 @@ Le workflow `exploitation.yml` regroupe les gestes manuels : état, rollback, sa
 ## 8. Exploitation
 
 - **Supervision** : kube-prometheus-stack (Prometheus, Alertmanager, Grafana, règles par défaut nœud et Kubernetes) ; métriques HTTP de Traefik ; alertes de plateforme (Vault scellé, Traefik non lu) et alertes AIPM du chart ; tableau **AIPM · Exploitation** dans Grafana (`grafana.<domaine>`).
-- **Notifications** : e-mails de GitHub Actions (échec, rétablissement, déploiement ; secrets `SMTP_*`) et d'Alertmanager. La configuration SMTP d'Alertmanager est un Secret Kubernetes chiffré au repos, et non Vault : l'alerte « Vault scellé » doit partir même sans lui.
+- **Notifications** : tickets GitHub ouverts et fermés automatiquement, GitHub envoie l'e-mail aux personnes assignées (échecs de livraison, sites injoignables, alertes Prometheus). `surveillance.yml` lit Alertmanager toutes les 15 minutes environ avec un compte limité à cette lecture : aucun identifiant GitHub ni serveur d'e-mail dans le cluster.
 - **Sauvegardes** : `pg_dump` quotidien (CronJob), snapshots etcd K3s toutes les 12 h, données Vault (raft) sur volume. Copie hors site à ajouter (restic/rclone).
 - **Mises à jour** : correctifs OS automatiques ; Dependabot (actions, images, Python, npm, Helm, Terraform) ; K3s et charts de plateforme épinglés dans `group_vars`, montés de version par PR.
 

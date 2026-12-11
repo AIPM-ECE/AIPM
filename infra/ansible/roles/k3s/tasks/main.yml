@@ -94,7 +94,7 @@
   changed_when: "'cree' in k3s_grafana.stdout"
   no_log: true
 
-- name: Configuration initiale d'Alertmanager (sans envoi, jusqu'à alertes-email.sh)
+- name: Configuration d'Alertmanager (sans envoi, GitHub lit les alertes)
   ansible.builtin.shell: |
     set -o pipefail
     if ! /usr/local/bin/k3s kubectl -n monitoring get secret alertmanager-aipm >/dev/null 2>&1; then
