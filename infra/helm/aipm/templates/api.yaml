@@ -64,6 +64,10 @@ spec:
             - { name: LLM_BASE_URL, value: {{ .Values.api.llm.baseUrl | quote }} }
             - { name: LLM_MODEL, value: {{ .Values.api.llm.modele | quote }} }
             - { name: LLM_TEMPERATURE, value: {{ .Values.api.llm.temperature | quote }} }
+            {{- with .Values.api.llm.cleInterne }}
+            # Valeur NON secrète : sans elle l'API resterait en mode démonstration (clé vide).
+            - { name: LLM_API_KEY, value: {{ . | quote }} }
+            {{- end }}
             - { name: SEUIL_CONFIANCE, value: {{ .Values.api.seuilConfiance | quote }} }
             - { name: MINIO_ENDPOINT, value: "aipm-objets:9000" }
           startupProbe:

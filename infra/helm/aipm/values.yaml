@@ -18,7 +18,7 @@ vault:
 ingress:
   className: traefik
   clusterIssuer: letsencrypt
-  limiteDebit:          # par adresse IP ; protège aussi le budget LLM (20 € / mois)
+  limiteDebit:          # par adresse IP ; protège aussi le modèle local, qui répond à une question à la fois
     moyenne: 10
     rafale: 30
 
@@ -43,9 +43,15 @@ api:
     resources:
       requests: { cpu: 50m, memory: 128Mi }
       limits: { memory: 384Mi }
+  # Modèle de langage local partagé (llama-server, namespace aipm-llm, posé par Ansible :
+  # infra/ansible/roles/k3s/templates/manifests/aipm-50-llm.yaml.j2).
+  # Le serveur ne vérifie aucune clé (seuls les pods de l'API le joignent, NetworkPolicy).
   llm:
-    baseUrl: https://api.deepseek.com
-    modele: deepseek-chat
+    baseUrl: http://aipm-llm.aipm-llm.svc.cluster.local:8080/v1
+    modele: qwen3-4b          # alias k3s_llm_alias du rôle Ansible
+    # Valeur non secrète qui active l'appel au modèle. Vide = clé lue dans Vault
+    # (kv/aipm/<env>/llm, api_key), pour revenir à un fournisseur externe comme DeepSeek.
+    cleInterne: modele-local
     temperature: "0"
   seuilConfiance: "0.79"   # même valeur que agents/src/aipm_agents/config.py
 
