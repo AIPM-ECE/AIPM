@@ -70,6 +70,7 @@
     - aipm-30-monitoring.yaml
     - aipm-31-tableau-de-bord.yaml
     - aipm-40-cicd.yaml
+    - aipm-50-llm.yaml
 
 - name: Attendre le namespace monitoring
   ansible.builtin.command: /usr/local/bin/k3s kubectl get namespace monitoring

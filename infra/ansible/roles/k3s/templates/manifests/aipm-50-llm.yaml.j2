@@ -1,0 +1,237 @@
+# Modèle de langage local (llama.cpp, llama-server), partagé par staging et prod : une seule
+# copie du modèle en mémoire. API compatible OpenAI : http://aipm-llm.aipm-llm.svc.cluster.local:8080/v1
+# - le fichier GGUF est téléchargé UNE fois par un Job (révision et sha256 figées), jamais au
+#   démarrage du serveur ; le serveur n'a aucune sortie réseau ;
+# - seuls les pods aipm-api de aipm-staging et aipm-prod peuvent l'appeler (NetworkPolicy) ;
+# - une question à la fois (--parallel 1) ; au plus {{ k3s_llm_cpu_limite }} cœurs pour laisser respirer le reste.
+# Variables : roles/k3s/defaults/main.yml (k3s_llm_*).
+{% set modele = '/modeles/' ~ k3s_llm_modele_fichier %}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: aipm-llm-modeles
+  namespace: aipm-llm
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests: { storage: {{ k3s_llm_stockage }} }
+---
+# Un Job est immuable : son nom suit l'empreinte du modèle. Relancé sur un fichier déjà présent
+# et conforme, il ne télécharge rien.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: aipm-llm-modele-{{ k3s_llm_modele_sha256[:12] }}
+  namespace: aipm-llm
+spec:
+  backoffLimit: 4
+  activeDeadlineSeconds: 7200
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: aipm-llm-modele
+        aipm.ece/telechargement: "true"
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: telechargement
+          image: {{ k3s_llm_image }}
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-ec"]
+          args:
+            - |
+              f={{ modele }}
+              if [ -f "$f" ] && echo "{{ k3s_llm_modele_sha256 }}  $f" | sha256sum -c --quiet -; then
+                echo "Modèle déjà présent et conforme."; exit 0
+              fi
+              echo "Téléchargement de {{ k3s_llm_modele_depot }}@{{ k3s_llm_modele_revision }}/{{ k3s_llm_modele_fichier }}"
+              curl -fsSL --retry 5 --retry-all-errors -C - -o "$f.partiel" \
+                "https://huggingface.co/{{ k3s_llm_modele_depot }}/resolve/{{ k3s_llm_modele_revision }}/{{ k3s_llm_modele_fichier }}"
+              echo "{{ k3s_llm_modele_sha256 }}  $f.partiel" | sha256sum -c -
+              mv "$f.partiel" "$f"
+              echo "Modèle prêt."
+          resources:
+            requests: { cpu: 100m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: modeles, mountPath: /modeles }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: modeles
+          persistentVolumeClaim: { claimName: aipm-llm-modeles }
+        - name: tmp
+          emptyDir: { sizeLimit: 64Mi }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aipm-llm
+  namespace: aipm-llm
+  labels: { app.kubernetes.io/name: aipm-llm }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }      # deux copies ne tiennent pas en mémoire
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels: { app.kubernetes.io/name: aipm-llm }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: aipm-llm }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: { type: RuntimeDefault }
+      initContainers:
+        # Attend le Job de téléchargement, puis contrôle l'empreinte avant de servir le modèle.
+        - name: verification
+          image: {{ k3s_llm_image }}
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-ec"]
+          args:
+            - |
+              until [ -f {{ modele }} ]; do echo "En attente du modèle…"; sleep 15; done
+              echo "{{ k3s_llm_modele_sha256 }}  {{ modele }}" | sha256sum -c -
+          resources:
+            requests: { cpu: 100m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: modeles, mountPath: /modeles, readOnly: true }
+      containers:
+        - name: llama-server
+          image: {{ k3s_llm_image }}
+          imagePullPolicy: IfNotPresent
+          args:
+            - -m
+            - {{ modele }}
+            - --alias
+            - {{ k3s_llm_alias }}
+            - --host
+            - 0.0.0.0
+            - --port
+            - "8080"
+            - --jinja
+            - -c
+            - "{{ k3s_llm_contexte }}"
+            - -t
+            - "{{ k3s_llm_threads }}"
+            - --parallel
+            - "1"
+            - --no-webui
+          ports:
+            - { name: http, containerPort: 8080 }
+          # /health répond 503 tant que le modèle se charge
+          startupProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 20
+            timeoutSeconds: 10
+            failureThreshold: 6
+          resources:
+            requests: { cpu: "1", memory: {{ k3s_llm_memoire_requete }} }
+            limits: { cpu: "{{ k3s_llm_cpu_limite }}", memory: {{ k3s_llm_memoire_limite }} }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: modeles, mountPath: /modeles, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: modeles
+          persistentVolumeClaim: { claimName: aipm-llm-modeles }
+        - name: tmp
+          emptyDir: { medium: Memory, sizeLimit: 64Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: aipm-llm
+  namespace: aipm-llm
+spec:
+  selector: { app.kubernetes.io/name: aipm-llm }
+  ports:
+    - { name: http, port: 8080, targetPort: http }
+---
+# Par défaut : rien n'entre, rien ne sort.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: tout-refuser
+  namespace: aipm-llm
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+# Seuls les pods de l'API (staging et prod) interrogent le modèle.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: depuis-api
+  namespace: aipm-llm
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: aipm-llm }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchExpressions:
+              - { key: kubernetes.io/metadata.name, operator: In, values: [aipm-staging, aipm-prod] }
+          podSelector:
+            matchLabels: { app.kubernetes.io/name: aipm-api }
+      ports:
+        - { port: 8080, protocol: TCP }
+---
+# Le Job de téléchargement seul sort : DNS et HTTPS vers Internet (pas vers le réseau privé).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: telechargement-sortie
+  namespace: aipm-llm
+spec:
+  podSelector:
+    matchLabels: { aipm.ece/telechargement: "true" }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+      ports:
+        - { port: 53, protocol: UDP }
+        - { port: 53, protocol: TCP }
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16]
+      ports:
+        - { port: 443, protocol: TCP }
