@@ -22,13 +22,24 @@ printf '%s\n' "$SSH_KNOWN_HOSTS" | tr -d '\r' > "$d/known_hosts"
 printf '%s\n' "$KUBE_CA" | tr -d '\r' > "$d/ca.crt"
 
 # Sorties redirigées : sinon le processus en arrière-plan retiendrait la fin de l'étape.
-if ! ssh -i "$d/cle" -p "${VPS_SSH_PORT:-22}" -E "$d/ssh.log" -fN \
-  -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=20 \
-  -o UserKnownHostsFile="$d/known_hosts" -o StrictHostKeyChecking=yes \
-  -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 \
-  -L 127.0.0.1:16443:127.0.0.1:6443 "tunnel@$VPS_HOST" </dev/null >/dev/null 2>&1; then
-  echo "::error::Tunnel SSH impossible"; cat "$d/ssh.log"; exit 1
-fi
+# Trois tentatives : le 11/12, une coupure réseau passagère entre un runner et le VPS a fait
+# échouer un déploiement (délai de connexion dépassé, rien reçu par sshd).
+ouvrir_tunnel() {
+  ssh -i "$d/cle" -p "${VPS_SSH_PORT:-22}" -E "$d/ssh.log" -fN \
+    -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=20 \
+    -o UserKnownHostsFile="$d/known_hosts" -o StrictHostKeyChecking=yes \
+    -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 \
+    -L 127.0.0.1:16443:127.0.0.1:6443 "tunnel@$VPS_HOST" </dev/null >/dev/null 2>&1
+}
+essai=1
+until ouvrir_tunnel; do
+  if [ "$essai" -ge 3 ]; then
+    echo "::error::Tunnel SSH impossible après $essai tentatives"; cat "$d/ssh.log"; exit 1
+  fi
+  echo "::warning::Tunnel SSH : tentative $essai échouée, nouvel essai dans $((essai * 15)) s"
+  sleep $((essai * 15))
+  essai=$((essai + 1))
+done
 
 export KUBECONFIG="$d/kubeconfig"
 kubectl config set-cluster aipm --server=https://127.0.0.1:16443 \
