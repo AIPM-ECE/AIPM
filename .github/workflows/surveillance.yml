@@ -1,0 +1,92 @@
+# =============================================================================
+# Surveillance sans serveur d'e-mail : toutes les 15 minutes environ (GitHub peut prendre du
+# retard), vérifie les sites depuis Internet et lit les alertes Prometheus. Un problème ouvre un
+# ticket assigné à ALERTES_GITHUB, et GitHub envoie l'e-mail.
+#
+# Environnement « supervision » (branche main) : mêmes secrets d'accès que staging et production,
+# mais avec un jeton en LECTURE SEULE, limité aux alertes (infra/scripts/github-secrets.sh).
+# =============================================================================
+name: Surveillance
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: surveillance
+  cancel-in-progress: false
+
+env:
+  ALERTES_GITHUB: ${{ vars.ALERTES_GITHUB || 'DAJBINARY' }}
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  sites:
+    name: Sites vus d'Internet
+    if: vars.DEPLOIEMENT_ACTIF == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      deployments: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Interroger les sites
+        run: |
+          verifier() { sh infra/scripts/surveiller.sh site "$1" "https://$(yq '.domaine' "infra/helm/aipm/values-$1.yaml")/api/health"; }
+          verifier staging
+          # La production n'est surveillée qu'après sa première mise en ligne réussie.
+          en_ligne=""
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=production&per_page=10" --jq '.[].id'); do
+            en_ligne=$(gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" --jq 'map(select(.state == "success"))[0].state // empty')
+            if [ -n "$en_ligne" ]; then break; fi
+          done
+          if [ -n "$en_ligne" ]; then verifier prod; else echo "prod : pas encore en ligne"; fi
+
+  alertes:
+    name: Alertes Prometheus
+    if: vars.DEPLOIEMENT_ACTIF == 'true' && github.ref_name == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: supervision
+      deployment: false
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Ouvrir l'accès en lecture
+        id: acces
+        continue-on-error: true
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          KUBE_TOKEN: ${{ secrets.KUBE_TOKEN }}
+          KUBE_CA: ${{ secrets.KUBE_CA }}
+        run: sh infra/scripts/tunnel-cluster.sh
+
+      - name: Signaler l'accès au serveur
+        env:
+          ACCES: ${{ steps.acces.outcome }}
+        run: |
+          titre="Serveur injoignable par GitHub"
+          if [ "$ACCES" = "success" ]; then sh infra/scripts/notifier.sh fermer "$titre" "L'accès au serveur est rétabli."
+          else sh infra/scripts/notifier.sh ouvrir "$titre" "Connexion au cluster impossible : serveur arrêté, ou secrets de l'environnement « supervision » absents.
+          Détail : $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"; fi
+
+      - name: Lire les alertes
+        if: steps.acces.outcome == 'success'
+        run: sh infra/scripts/surveiller.sh alertes

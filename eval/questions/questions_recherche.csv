@@ -1,0 +1,7 @@
+id,question,role,theme,reponse_reference,sources_attendues,doit_refuser
+Q01,Comment identifier les risques d'un projet ?,membre,risques,"L'identification des risques recherche les événements possibles, positifs ou négatifs, en équipe et de façon continue.","PMF Module 5 : Risk, Communication, Quality, Risk identification",non
+Q02,Quel document remplir pour demander un changement ?,membre,changements,Le formulaire de demande de changement (Change Request Form).,Change Request Form,non
+Q03,Que doit contenir la charte de projet ?,chef_de_projet,initiation,"Les paramètres initiaux du projet : objectifs, périmètre, parties prenantes, autorité du chef de projet.",Project Initiation – Project Charter,non
+Q04,Quelle est la convention de nommage des rendus ?,membre,règles ECE,M1PBP26_<GroupID>_<DocumentName>_<Version>,"Consignes des rendus PBP, Assignment 1 ; Consignes des rendus PBP, Assignment 2.1 ; Consignes des rendus PBP, Assignment 2.2",non
+Q05,C'est quoi le SPI ?,membre,suivi,"Schedule Performance Index : avancement réel rapporté à l'avancement prévu (EV / PV).",PMF Module 6 : Execution & Monitoring,non
+Q06,Quelle est la recette de la pâte à crêpes ?,membre,hors périmètre,,,oui

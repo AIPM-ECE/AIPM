@@ -54,6 +54,28 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --no-dev --no-editable --package "${PACKAGE}"
 
 # -----------------------------------------------------------------------------
+# modele : modèle de recherche multilingual-e5-base (licence MIT), version figée par commit et
+# vérifiée par empreinte. Intégré à l'image : aucun téléchargement au démarrage d'un pod.
+# Changer de modèle impose de réindexer les sources.
+# -----------------------------------------------------------------------------
+FROM scratch AS modele
+ARG MODELE_REVISION=d128750597153bb5987e10b1c3493a34e5a4502a
+ADD --chmod=0644 --checksum=sha256:a18a44fad1d0b46ded15928144138cff1135d5cc8233bdd90be5f18822de09a7 \
+    https://huggingface.co/intfloat/multilingual-e5-base/resolve/${MODELE_REVISION}/model.safetensors /
+ADD --chmod=0644 --checksum=sha256:62c24cdc13d4c9952d63718d6c9fa4c287974249e16b7ade6d5a85e7bbb75626 \
+    https://huggingface.co/intfloat/multilingual-e5-base/resolve/${MODELE_REVISION}/tokenizer.json /
+ADD --chmod=0644 --checksum=sha256:cfc8146abe2a0488e9e2a0c56de7952f7c11ab059eca145a0a727afce0db2865 \
+    https://huggingface.co/intfloat/multilingual-e5-base/resolve/${MODELE_REVISION}/sentencepiece.bpe.model /
+ADD --chmod=0644 \
+    https://huggingface.co/intfloat/multilingual-e5-base/resolve/${MODELE_REVISION}/config.json \
+    https://huggingface.co/intfloat/multilingual-e5-base/resolve/${MODELE_REVISION}/modules.json \
+    https://huggingface.co/intfloat/multilingual-e5-base/resolve/${MODELE_REVISION}/sentence_bert_config.json \
+    https://huggingface.co/intfloat/multilingual-e5-base/resolve/${MODELE_REVISION}/special_tokens_map.json \
+    https://huggingface.co/intfloat/multilingual-e5-base/resolve/${MODELE_REVISION}/tokenizer_config.json /
+# 0755 : --chmod s'applique aussi au dossier créé, qui doit rester traversable.
+ADD --chmod=0755 https://huggingface.co/intfloat/multilingual-e5-base/resolve/${MODELE_REVISION}/1_Pooling/config.json /1_Pooling/
+
+# -----------------------------------------------------------------------------
 # runtime : base minimale commune, sans uv, sans pip, sans compilateur
 # -----------------------------------------------------------------------------
 FROM ${PYTHON_IMAGE} AS runtime
@@ -77,6 +99,7 @@ RUN apt-get update \
  && groupadd --system --gid 10001 aipm \
  && useradd --system --uid 10001 --gid aipm --no-create-home --shell /usr/sbin/nologin aipm
 
+COPY --from=modele / /opt/modeles/multilingual-e5-base
 COPY --from=builder --chown=root:root /opt/venv /opt/venv
 COPY --chmod=0755 docker/entrypoint.sh /usr/local/bin/aipm-entrypoint
 
@@ -85,6 +108,9 @@ ENV PATH="/opt/venv/bin:${PATH}" \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     AIPM_SECRETS_DIR=/run/secrets/aipm \
+    MODELE_EMBEDDING=/opt/modeles/multilingual-e5-base \
+    HF_HUB_OFFLINE=1 \
+    HF_HOME=/tmp/huggingface \
     AIPM_VERSION=${VERSION}
 
 WORKDIR /app
@@ -95,8 +121,12 @@ ENTRYPOINT ["/usr/local/bin/aipm-entrypoint"]
 # Cible « api » : FastAPI servie par uvicorn
 # -----------------------------------------------------------------------------
 FROM runtime AS api
+# Migrations de la base : `python /app/migrer.py`, lancé avant l'API (Compose et Helm).
+COPY docker/migrer.py alembic.ini /app/
+COPY migrations /app/migrations
 EXPOSE 8000
-HEALTHCHECK --interval=15s --timeout=4s --start-period=20s --retries=3 \
+# Le modèle est chargé avant la première requête : démarrage plus long.
+HEALTHCHECK --interval=15s --timeout=4s --start-period=180s --start-interval=3s --retries=3 \
   CMD ["python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).status == 200 else 1)"]
 CMD ["uvicorn", "aipm_backend.main:app", \
      "--host", "0.0.0.0", "--port", "8000", \
@@ -105,7 +135,8 @@ CMD ["uvicorn", "aipm_backend.main:app", \
 
 # -----------------------------------------------------------------------------
 # Cible « ingestion » : tâche ponctuelle (CronJob suspendu sur K3s, profil « jobs » de Compose)
-# Contrat avec l'équipe dev : le paquet doit exposer `python -m aipm_ingestion`.
+# Lit /sources selon ingestion/catalogue.toml ; une source inchangée est sautée.
 # -----------------------------------------------------------------------------
 FROM runtime AS ingestion
-CMD ["python", "-m", "aipm_ingestion"]
+COPY ingestion/catalogue.toml /app/catalogue.toml
+CMD ["python", "-m", "aipm_ingestion.indexer", "--dossier", "/sources", "--catalogue", "/app/catalogue.toml"]

@@ -142,7 +142,7 @@ def indicateurs(notes: list[dict]) -> dict:
     }
 
 
-def interroger(client, projet: str, question: dict[str, str]) -> tuple[dict, float]:
+def interroger(client, projet: int, question: dict[str, str]) -> tuple[dict, float]:
     debut = time.perf_counter()
     reponse = client.post(
         f"/projects/{projet}/ask", json={"question": question["question"], "role": question["role"]}
@@ -150,6 +150,12 @@ def interroger(client, projet: str, question: dict[str, str]) -> tuple[dict, flo
     duree = time.perf_counter() - debut
     reponse.raise_for_status()
     return reponse.json(), duree
+
+
+def creer_projet(client) -> int:
+    reponse = client.post("/projects", json={"nom": f"Évaluation {datetime.now():%Y-%m-%d %H:%M}"})
+    reponse.raise_for_status()
+    return reponse.json()["id"]
 
 
 def ecrire_resultats(notes: list[dict], resume: dict, dossier: Path = RESULTATS) -> Path:
@@ -172,15 +178,18 @@ def main(argv: list[str] | None = None) -> int:
 
     parseur = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parseur.add_argument("--api-url", default=os.environ.get("API_URL", "http://localhost:8000"))
-    parseur.add_argument("--projet", default="demo", help="Identifiant de l'espace projet")
+    parseur.add_argument(
+        "--projet", type=int, help="Numéro d'un espace projet existant (par défaut : en créer un)"
+    )
     parseur.add_argument("--version", default="", help="Version testée, notée dans le résumé")
     args = parseur.parse_args(argv)
 
     questions = charger_questions()
     notes = []
     with httpx.Client(base_url=args.api_url, timeout=30.0) as client:
+        projet = args.projet if args.projet is not None else creer_projet(client)
         for question in questions:
-            reponse, duree = interroger(client, args.projet, question)
+            reponse, duree = interroger(client, projet, question)
             notes.append(noter(question, reponse, duree))
             print(f"{question['id']} refus={notes[-1]['refus']} {duree:.2f}s", file=sys.stderr)
 

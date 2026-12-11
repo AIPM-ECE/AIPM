@@ -169,41 +169,31 @@ jobs:
     secrets: inherit
 
   # ---------------------------------------------------------------------------
-  # E-mail en cas d'échec, de retour au vert ou de déploiement réussi. Sans secrets SMTP_* :
-  # ignoré. (GitHub prévient déjà lui-même les approbateurs et l'auteur du push.)
+  # Livraison en échec : ticket GitHub assigné à ALERTES_GITHUB (donc e-mail), fermé au retour au
+  # vert. GitHub prévient déjà lui-même les approbateurs de la production.
   notifier:
-    name: Notifier par e-mail
+    name: Notifier (ticket GitHub)
     needs: [ci, publier, staging, production]
     if: always() && !cancelled()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: read
-      actions: read
+      issues: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Envoyer
+      - name: Ouvrir ou fermer le ticket
         env:
           GH_TOKEN: ${{ github.token }}
+          ALERTES_GITHUB: ${{ vars.ALERTES_GITHUB || 'DAJBINARY' }}
           ECHEC: ${{ contains(needs.*.result, 'failure') }}
-          DEPLOYE: ${{ needs.staging.result == 'success' || needs.production.result == 'success' }}
           VERSION: ${{ needs.publier.outputs.version }}
-          SMTP_HOTE: ${{ secrets.SMTP_HOTE }}
-          SMTP_PORT: ${{ secrets.SMTP_PORT }}
-          SMTP_USER: ${{ secrets.SMTP_USER }}
-          SMTP_PASS: ${{ secrets.SMTP_PASS }}
-          SMTP_DE: ${{ secrets.SMTP_DE }}
-          SMTP_A: ${{ secrets.SMTP_A }}
         run: |
-          precedent=$(gh run list -R "$GITHUB_REPOSITORY" --workflow cd.yml --branch "$GITHUB_REF_NAME" \
-            --status completed --limit 1 --json conclusion --jq '.[0].conclusion // ""')
-          if [ "$ECHEC" = "true" ]; then titre="Échec de la livraison"
-          elif [ "$precedent" = "failure" ]; then titre="Livraison rétablie"
-          elif [ "$DEPLOYE" = "true" ]; then titre="Déploiement réussi"
-          else echo "Rien à signaler."; exit 0; fi
-          sh infra/scripts/notifier.sh "$titre : $GITHUB_REF_NAME #$GITHUB_RUN_NUMBER" \
-            "Version : ${VERSION:-non publiée}
+          titre="Livraison en échec : $GITHUB_REF_NAME"
+          detail="Version : ${VERSION:-non publiée}
           Détail : $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          if [ "$ECHEC" = "true" ]; then sh infra/scripts/notifier.sh relancer "$titre" "$detail"
+          else sh infra/scripts/notifier.sh fermer "$titre" "Livraison rétablie. $detail"; fi

@@ -1,4 +1,5 @@
 import pytest
+
 from aipm_ingestion.decoupage import decouper
 
 

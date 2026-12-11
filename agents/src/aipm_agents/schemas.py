@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 Role = Literal["membre", "chef_de_projet", "tuteur", "admin"]
 Etiquette = Literal["Règle ECE", "Bonne pratique générale"]
+Categorie = Literal["cours", "consigne", "modele"]
 
 
 class Passage(BaseModel):
@@ -16,12 +17,15 @@ class Passage(BaseModel):
     texte: str
     score: float = Field(ge=0, le=1, description="Similarité avec la question")
     etiquette: Etiquette = "Bonne pratique générale"
+    page: int | None = None
+    categorie: Categorie = "cours"
 
 
 class Citation(BaseModel):
     numero: int
     document: str
     section: str
+    page: int | None = None
 
 
 class Reponse(BaseModel):

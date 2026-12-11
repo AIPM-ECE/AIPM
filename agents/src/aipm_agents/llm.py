@@ -48,3 +48,17 @@ class ModeleFactice:
     def generer(self, systeme: str, utilisateur: str) -> str:
         self.dernier_appel = (systeme, utilisateur)
         return self.texte
+
+
+class ModeleDemo:
+    """Sans clé DeepSeek : renvoie les passages trouvés au lieu d'une réponse rédigée.
+    Permet de montrer la recherche et les citations avant d'avoir la clé."""
+
+    def generer(self, systeme: str, utilisateur: str) -> str:
+        debut = utilisateur.find("Passages autorisés :")
+        fin = utilisateur.find("\n\nQuestion :")
+        passages = utilisateur[debut:fin].removeprefix("Passages autorisés :").strip()
+        return (
+            "Mode démonstration (aucune clé DeepSeek configurée) : "
+            "voici les passages qui serviraient à rédiger la réponse.\n\n" + passages
+        )

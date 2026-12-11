@@ -4,3 +4,19 @@ k3s_pod_cidr: 10.42.0.0/16
 k3s_service_cidr: 10.43.0.0/16
 k3s_snapshot_cron: "0 */12 * * *"
 k3s_snapshot_retention: 14
+
+# --- Modèle de langage local (aipm-50-llm.yaml) : partagé par staging et prod, namespace aipm-llm.
+# Image llama.cpp épinglée par digest (index multi-architecture de ghcr.io/ggml-org/llama.cpp:server).
+k3s_llm_image: ghcr.io/ggml-org/llama.cpp@sha256:9abaead7ab047ce5b15d20277e42436f0b6298323c2cd1bedf8732c7dda8226c
+# Fichier GGUF : révision Hugging Face et empreinte figées. Changer de modèle = changer ces 4 lignes.
+k3s_llm_modele_depot: unsloth/Qwen3-4B-Instruct-2507-GGUF
+k3s_llm_modele_revision: a06e946bb6b655725eafa393f4a9745d460374c9
+k3s_llm_modele_fichier: Qwen3-4B-Instruct-2507-Q4_K_M.gguf
+k3s_llm_modele_sha256: 3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597
+k3s_llm_alias: qwen3-4b             # nom à mettre dans api.llm.modele (chart Helm)
+k3s_llm_contexte: 4096
+k3s_llm_threads: 3                  # un cœur reste libre pour l'API, la base et K3s
+k3s_llm_cpu_limite: "3"
+k3s_llm_memoire_requete: 4Gi
+k3s_llm_memoire_limite: 5Gi
+k3s_llm_stockage: 10Gi

@@ -2,7 +2,7 @@
 # Préparation complète du VPS (idempotent, à relancer sans risque) :
 #   ansible-playbook playbooks/site.yml
 # Socle Linux durci, puis Kubernetes (K3s) et la plateforme : Traefik, cert-manager,
-# Vault + injecteur, Prometheus/Grafana, identité de GitHub Actions.
+# Vault + injecteur, Prometheus/Grafana, identité de GitHub Actions, modèle de langage local.
 - name: Socle du VPS AIPM et cluster Kubernetes
   hosts: vps
   become: true

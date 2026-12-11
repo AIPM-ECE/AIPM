@@ -21,12 +21,13 @@ CHAMPS = {"texte", "citations", "confiance", "etiquette", "refus"}
 
 
 @pytest.fixture(scope="module")
-def reponses(api):
+def reponses(api, projet):
     resultats = {}
     for question in JEU:
         debut = time.perf_counter()
         r = api.post(
-            "/projects/demo/ask", json={"question": question["question"], "role": question["role"]}
+            f"/projects/{projet}/ask",
+            json={"question": question["question"], "role": question["role"]},
         )
         resultats[question["id"]] = (r, time.perf_counter() - debut)
     return resultats
