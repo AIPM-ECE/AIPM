@@ -16,7 +16,7 @@ Vérifie que l'API répond.
 
 ### `POST /projects`
 
-Crée un espace projet. Corps : `{"nom": "AIPM"}`. Réponse (201) :
+Crée un espace projet. Corps : `{"nom": "AIPM"}` (1 à 200 caractères, sans `<`, `>` ni retour à la ligne, sinon **422**). Réponse (201) :
 
 ```json
 {"id": 1, "nom": "AIPM", "phase": "cadrage"}

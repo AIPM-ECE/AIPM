@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from functools import lru_cache
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Path
 from pydantic import BaseModel, Field
 from sqlalchemy import Engine, create_engine
 
@@ -16,14 +16,19 @@ from aipm_agents.schemas import Reponse, Role
 from aipm_agents.vecteurs import EncodeurE5
 from aipm_backend.depot import Depot, DepotSQL, ProjetVu
 
+# PostgreSQL refuse le caractère nul et les entiers de plus de 32 bits : sans ces contrôles,
+# l'API répondrait 500 au lieu de 422.
+ProjetId = Annotated[int, Path(ge=1, le=2_147_483_647)]
+
 
 class Question(BaseModel):
-    question: str = Field(min_length=1, max_length=2000)
+    question: str = Field(min_length=1, max_length=2000, pattern=r"^[^\x00]+$")
     role: Role = "membre"
 
 
 class NouveauProjet(BaseModel):
-    nom: str = Field(min_length=1, max_length=200)
+    # Ni balise HTML ni caractère de contrôle : le nom est réaffiché tel quel par les interfaces
+    nom: str = Field(min_length=1, max_length=200, pattern=r"^[^<>\x00-\x1f]+$")
 
 
 # Ressources lourdes créées une seule fois (lru_cache) : le modèle e5 pèse 1,1 Go
@@ -89,7 +94,7 @@ def lister_projets(base: Annotated[Depot, Depends(depot)]) -> list[ProjetVu]:
 
 @app.post("/projects/{projet_id}/ask")
 def demander(
-    projet_id: int,
+    projet_id: ProjetId,
     corps: Question,
     llm: Annotated[ModeleLangage, Depends(modele_langage)],
     rag: Annotated[Recherche, Depends(recherche)],

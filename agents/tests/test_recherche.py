@@ -19,10 +19,11 @@ def connexion():
         conn = moteur.connect()
     except OperationalError:
         pytest.skip("base PostgreSQL non joignable")
-    transaction = conn.begin()
-    yield conn
-    transaction.rollback()  # tout ce que le test a écrit disparaît
-    conn.close()
+    else:
+        transaction = conn.begin()
+        yield conn
+        transaction.rollback()  # tout ce que le test a écrit disparaît
+        conn.close()
 
 
 def source_privee(session, projet, texte, encodeur):

@@ -79,6 +79,33 @@ def test_ask_refuse_un_role_inconnu(client):
     assert reponse.status_code == 422
 
 
+@pytest.mark.parametrize(
+    "nom", ["", "a\x00b", "<script>alert(1)</script>", "deux\nlignes", "a" * 201]
+)
+def test_creer_projet_refuse_un_nom_invalide(client, nom):
+    assert client.post("/projects", json={"nom": nom}).status_code == 422
+    assert client.get("/projects").json() == []
+
+
+def test_creer_projet_accepte_un_nom_courant(client):
+    nom = "Projet d'été n°2 : R&D (équipe 3)"
+    assert client.post("/projects", json={"nom": nom}).json()["nom"] == nom
+
+
+def test_ask_refuse_ce_que_la_base_ne_sait_pas_stocker(client):
+    client.post("/projects", json={"nom": "AIPM"})
+    assert client.post("/projects/1/ask", json={"question": "a\x00b"}).status_code == 422
+    for projet_id in (0, 2_147_483_648):
+        r = client.post(f"/projects/{projet_id}/ask", json={"question": "x"})
+        assert r.status_code == 422
+
+
+def test_ask_accepte_les_signes_et_plusieurs_lignes(client):
+    client.post("/projects", json={"nom": "AIPM"})
+    r = client.post("/projects/1/ask", json={"question": "Si SPI < 1 ?\nEt si CPI > 1 ?"})
+    assert r.status_code == 200
+
+
 def test_mode_demo_montre_les_passages():
     texte = ModeleDemo().generer(
         "", "Rôle : x.\n\nPassages autorisés :\n[1] Doc, p. 3\nTexte\n\nQuestion : ?"

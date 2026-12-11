@@ -50,7 +50,9 @@ class EncodeurFactice:
     def _encoder(self, texte: str) -> list[float]:
         vecteur = [0.0] * DIMENSION
         for mot in re.findall(r"\w+", texte.lower()):
-            case = int(hashlib.md5(mot.encode()).hexdigest(), 16) % DIMENSION
+            # md5 sert à répartir les mots, pas à protéger quoi que ce soit
+            empreinte = hashlib.md5(mot.encode(), usedforsecurity=False)
+            case = int(empreinte.hexdigest(), 16) % DIMENSION
             vecteur[case] += 1.0
         norme = math.sqrt(sum(v * v for v in vecteur)) or 1.0
         return [v / norme for v in vecteur]
