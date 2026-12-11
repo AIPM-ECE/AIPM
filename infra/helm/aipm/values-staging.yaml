@@ -1,5 +1,5 @@
 env: staging
-domaine: staging.aipm.example.fr
+domaine: staging.aipm.dajbinaries.fr
 api:
   replicas: 1
   autoscaling: { enabled: false }

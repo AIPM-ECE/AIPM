@@ -6,7 +6,7 @@
 
 # Environnement : fixe le rôle Vault (aipm-<env>) et le chemin des secrets (kv/aipm/<env>/...).
 env: staging
-domaine: staging.aipm.example.fr
+domaine: staging.aipm.dajbinaries.fr
 
 serviceAccount:
   name: aipm
