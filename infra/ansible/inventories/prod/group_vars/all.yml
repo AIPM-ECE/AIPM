@@ -2,7 +2,7 @@
 # ---------------------------------------------------------------------------
 # Paramètres NON secrets de l'exploitation. Les secrets sont dans Vault, jamais ici.
 # ---------------------------------------------------------------------------
-aipm_domaine: aipm.dajbinaries.fr
+aipm_domaine: aipm.dajbinaries.tech
 aipm_acme_email: dajbinary@users.noreply.github.com
 aipm_timezone: Europe/Paris
 
