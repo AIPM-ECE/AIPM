@@ -1,34 +1,40 @@
 #!/bin/sh
 # =============================================================================
-# E-mail des workflows GitHub Actions :   sh infra/scripts/notifier.sh "Sujet" "Corps"
+# Alertes par tickets GitHub (aucun serveur d'e-mail) : GitHub écrit lui-même à la personne
+# assignée, à l'ouverture, à chaque commentaire et à la fermeture du ticket.
 #
-# Serveur, identifiants et destinataires viennent des secrets GitHub SMTP_* : aucune adresse
-# dans ce dépôt public. Sans SMTP_HOTE, rien n'est envoyé. Un envoi raté est signalé mais
-# n'échoue jamais le workflow.
+#   sh infra/scripts/notifier.sh ouvrir "Titre" "Corps"     # déjà ouvert : rien (pas de doublon)
+#   sh infra/scripts/notifier.sh relancer "Titre" "Corps"   # déjà ouvert : ajoute un commentaire
+#   sh infra/scripts/notifier.sh fermer "Titre" "Message"   # aucun ticket ouvert : rien
+#
+# Entrées : GH_TOKEN (permission issues: write), GITHUB_REPOSITORY, ALERTES_GITHUB (comptes GitHub
+# séparés par des virgules). Le dépôt est public, donc les tickets aussi : les adresses IP sont
+# masquées. Un envoi raté est signalé mais n'échoue jamais le workflow.
 # =============================================================================
-set -eu
-if [ -z "${SMTP_HOTE:-}" ]; then echo "Secrets SMTP_* absents : pas d'e-mail."; exit 0; fi
+set -u
+action="$1"; titre="$2"
+corps=$(printf '%s' "${3:-}" | sed -E 's/([0-9]{1,3}\.){3}[0-9]{1,3}/[ip]/g')
+depot="$GITHUB_REPOSITORY"
+rate() { echo "::warning::Ticket « $titre » non mis à jour ($1)."; exit 0; }
 
-umask 077
-msg="$(mktemp)"; trap 'rm -f "$msg"' EXIT
-{
-  printf 'From: AIPM <%s>\r\nTo: %s\r\n' "$SMTP_DE" "$SMTP_A"
-  printf 'Subject: =?UTF-8?B?%s?=\r\n' "$(printf '[AIPM] %s' "$1" | base64 | tr -d '\n')"
-  printf 'Date: %s\r\nMIME-Version: 1.0\r\n' "$(date -R)"
-  printf 'Content-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n'
-  printf '%s\n' "${2:-}" | base64
-} > "$msg"
+# Titre passé par l'environnement : jamais interprété comme du code jq.
+numero=$(TITRE="$titre" gh issue list -R "$depot" --label alerte --state open --limit 100 \
+  --json number,title --jq 'map(select(.title == env.TITRE))[0].number // empty') || rate "lecture"
 
-# 465 : TLS dès la connexion ; sinon STARTTLS obligatoire (jamais d'envoi en clair).
-if [ "$SMTP_PORT" = "465" ]; then proto=smtps; else proto=smtp; fi
-ech() { printf '%s' "$1" | sed 's/[\\"]/\\&/g'; }
-# Identifiants passés sur l'entrée standard : invisibles dans la liste des processus.
-if {
-  printf 'user = "%s:%s"\n' "$(ech "$SMTP_USER")" "$(ech "$SMTP_PASS")"
-  printf '%s\n' "$SMTP_A" | tr ',' '\n' | sed 's/^ *//; s/ *$//; /^$/d; s/.*/mail-rcpt = "&"/'
-} | curl -sS --max-time 30 --ssl-reqd --config - \
-  --url "$proto://$SMTP_HOTE:$SMTP_PORT" --mail-from "$SMTP_DE" --upload-file "$msg"; then
-  echo "Notification envoyée par e-mail."
-else
-  echo "::warning::Notification par e-mail non envoyée (vérifier les secrets SMTP_*)."
-fi
+case "$action" in
+  ouvrir | relancer)
+    if [ -z "$numero" ]; then
+      gh label create alerte -R "$depot" --color B60205 --description "Ouvert et fermé automatiquement" --force >/dev/null || rate "étiquette"
+      gh issue create -R "$depot" --title "$titre" --body "$corps" --label alerte --assignee "$ALERTES_GITHUB" || rate "création"
+    elif [ "$action" = relancer ]; then
+      gh issue comment "$numero" -R "$depot" --body "$corps" || rate "commentaire"
+    else
+      echo "Ticket déjà ouvert : #$numero"
+    fi
+    ;;
+  fermer)
+    [ -n "$numero" ] || exit 0
+    gh issue close "$numero" -R "$depot" --comment "${corps:-Retour à la normale.}" || rate "fermeture"
+    ;;
+  *) echo "Action inconnue : $action" >&2; exit 2 ;;
+esac

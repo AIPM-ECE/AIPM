@@ -11,7 +11,7 @@ infra/
 │                     déposée sous forme de manifestes HelmChart pour le contrôleur intégré à K3s
 ├── terraform/        structure de Vault (auth kubernetes, comptes Owners, politiques, audit)
 ├── compose/          pile Docker Compose de TEST (CI) et de DÉVELOPPEMENT (poste)
-└── scripts/          secrets Vault, e-mails d'alerte, accès au cluster et gestes d'exploitation
+└── scripts/          secrets Vault, tickets d'alerte, accès au cluster et gestes d'exploitation
                       (utilisés par .github/workflows/)
 ```
 

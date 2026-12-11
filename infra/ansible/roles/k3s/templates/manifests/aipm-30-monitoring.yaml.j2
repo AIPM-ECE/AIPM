@@ -17,7 +17,7 @@ spec:
     kubeProxy: { enabled: false }
     alertmanager:
       alertmanagerSpec:
-        # Envoi par e-mail : infra/scripts/alertes-email.sh (sans lui, aucune alerte n'est envoyée).
+        # Aucun envoi d'ici : GitHub vient lire les alertes (.github/workflows/surveillance.yml).
         useExistingSecret: true
         configSecret: alertmanager-aipm
         retention: 120h

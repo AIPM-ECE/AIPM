@@ -59,3 +59,48 @@ roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: aipm-de
 subjects:
   - { kind: ServiceAccount, name: github-deployer, namespace: aipm-cicd }
 {% endfor %}
+---
+# Surveillance (.github/workflows/surveillance.yml) : lecture des alertes d'Alertmanager, rien d'autre.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: github-supervision
+  namespace: aipm-cicd
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: github-supervision-token
+  namespace: aipm-cicd
+  annotations:
+    kubernetes.io/service-account.name: github-supervision
+type: kubernetes.io/service-account-token
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: aipm-lecture-alertes
+  namespace: monitoring
+rules:
+  - apiGroups: [""]
+    resources: ["services/proxy"]
+    resourceNames: ["http:kube-prometheus-stack-alertmanager:9093"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: github-supervision
+  namespace: monitoring
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: aipm-lecture-alertes }
+subjects:
+  - { kind: ServiceAccount, name: github-supervision, namespace: aipm-cicd }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: github-supervision-noeuds
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: aipm-lecture-noeuds }
+subjects:
+  - { kind: ServiceAccount, name: github-supervision, namespace: aipm-cicd }
