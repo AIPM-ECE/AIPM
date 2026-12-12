@@ -36,6 +36,8 @@ Corps :
 {"question": "Quels documents faut-il rendre au jalon 2 ?", "role": "chef_de_projet"}
 ```
 
+La réponse contient aussi `message_id`, à renvoyer à `POST /feedback` pour noter la réponse.
+
 `role` vaut `membre`, `chef_de_projet`, `tuteur` ou `admin` (par défaut `membre`). **Avec un jeton** (`Authorization: Bearer …`), le rôle vient du compte et le champ `role` du corps est ignoré. Sans jeton, il est accepté tant que `AUTH_OBLIGATOIRE=false` ; à `true`, la route répond **401**. En maintenance (réglage du back office), elle répond **503**, sauf pour un admin. Le seuil de confiance peut être changé depuis le back office.
 
 Réponse :
@@ -56,20 +58,28 @@ Réponse :
 - `page` : numéro de page pour un PDF, `null` sinon.
 - Sans clé DeepSeek (`LLM_API_KEY` vide), `texte` est en **mode démonstration** : il liste les passages trouvés au lieu d'une réponse rédigée. Le format ne change pas.
 
+### `POST /feedback`
+
+Avis sur une réponse, anonyme : `{"message_id": 12, "pouce": -1, "commentaire": "Source fausse"}` (`pouce` vaut `1` ou `-1`, commentaire facultatif, 1000 caractères au plus) → **201**. **404** si le message n'existe pas. Les avis négatifs remontent dans l'espace tuteur et les statistiques du back office.
+
 ## Connexion (JWT)
 
 Rôles et libellés affichés : `membre` (Membre), `chef_de_projet` (Chef de projet), `tuteur` (Tuteur / sponsor), `admin` (Admin pédagogique).
 
 | Route | Accès | Rôle |
 |---|---|---|
-| `POST /auth/login` | public | `{"email", "mot_de_passe"}` → `{"access_token", "token_type": "bearer", "expire_dans", "utilisateur"}` ; **401** « E-mail ou mot de passe incorrect » (même message que le compte existe ou non) |
+| `POST /auth/login` | public | `{"email", "mot_de_passe"}` → `{"access_token", "token_type": "bearer", "expire_dans", "utilisateur"}` ; **401** « E-mail ou mot de passe incorrect » (même message que le compte existe ou non) ; **429** après 5 échecs sur un compte ou 30 sur une adresse IP en 15 minutes (en-tête `Retry-After`) |
+| `GET /auth/entra/config` | public | `{"actif", "tenant_id", "client_id"}` : le bouton « compte ECE » n'apparaît que si `actif` |
+| `POST /auth/entra` | public | `{"id_token", "nonce"}` (jeton OpenID de Microsoft) → même réponse que `/auth/login` ; **401** jeton invalide, **403** aucun compte AIPM actif pour cet e-mail, **404** non configuré |
 | `GET /auth/me` | connecté | le compte du jeton : `{"id", "nom", "email", "role", "actif", "cree_le", "derniere_connexion"}` |
 | `POST /auth/mot-de-passe` | connecté | `{"ancien", "nouveau"}` (10 caractères minimum) → **204** |
 | `GET /plateforme` | public | `{"message_accueil", "maintenance"}` pour l'écran de connexion |
 
 Le jeton expire après `JWT_DUREE_MINUTES` (120 par défaut) : l'interface renvoie alors vers la connexion. Un compte désactivé ne peut plus utiliser son jeton. Les mots de passe sont stockés sous forme d'empreinte scrypt, jamais en clair.
 
-Premier admin : `uv run python -m aipm_backend.creer_admin --email … --nom "…"` (mot de passe demandé au clavier).
+Premier admin : au démarrage, l'API le crée depuis `ADMIN_EMAIL` / `ADMIN_MOT_DE_PASSE` (fichiers secrets, Vault en déploiement) s'il n'existe encore aucun admin. Sinon, à la main : `uv run python -m aipm_backend.creer_admin --email … --nom "…"` (mot de passe demandé au clavier).
+
+La connexion ECE ne crée jamais de compte : l'admin crée l'accès avec la même adresse e-mail, puis la personne peut utiliser l'un ou l'autre moyen. La clé de signature `JWT_SECRET` vient de Vault (`aipm/<env>/jwt`) ; en CI, le service `secrets` en génère une.
 
 ## Back office (`admin`)
 

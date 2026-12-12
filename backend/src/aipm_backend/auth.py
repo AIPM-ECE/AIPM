@@ -10,7 +10,7 @@ Rôles (affichés dans l'interface) :
 from typing import Annotated, Any
 
 import jwt
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
@@ -24,7 +24,18 @@ from aipm_backend.comptes import (
     SourceVue,
     Statistiques,
 )
-from aipm_backend.securite import EMPREINTE_FACTICE, creer_jeton, hacher, lire_jeton, verifier
+from aipm_backend.securite import (
+    EMPREINTE_FACTICE,
+    Limiteur,
+    creer_jeton,
+    hacher,
+    limiteur_comptes,
+    limiteur_ip,
+    lire_jeton,
+    reglages_auth,
+    verifier,
+    verifier_jeton_entra,
+)
 
 CompteId = Annotated[int, Path(ge=1, le=2_147_483_647)]
 EMAIL = r"^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$"
@@ -109,16 +120,94 @@ class ChangementMotDePasse(BaseModel):
 connexion = APIRouter(prefix="/auth", tags=["connexion"])
 
 
-@connexion.post("/login")
-def se_connecter(corps: Identifiants, comptes: Comptes) -> Jeton:
-    compte = comptes.par_email(corps.email.strip())
-    # Même message et même durée que le compte existe ou non
-    bon = verifier(corps.mot_de_passe, compte.mot_de_passe if compte else EMPREINTE_FACTICE)
-    if compte is None or not bon or not compte.actif:
-        raise HTTPException(status_code=401, detail="E-mail ou mot de passe incorrect")
+def _jeton_pour(compte, comptes: DepotComptes) -> Jeton:
     comptes.noter_connexion(compte.id)
     jeton, duree = creer_jeton(compte.id, compte.role)
     return Jeton(access_token=jeton, expire_dans=duree, utilisateur=compte.vu())
+
+
+@connexion.post("/login")
+def se_connecter(
+    corps: Identifiants,
+    requete: Request,
+    comptes: Comptes,
+    par_compte: Annotated[Limiteur, Depends(limiteur_comptes)],
+    par_ip: Annotated[Limiteur, Depends(limiteur_ip)],
+) -> Jeton:
+    email = corps.email.strip().lower()
+    ip = requete.client.host if requete.client else "inconnue"
+    attente = max(par_compte.attente(email), par_ip.attente(ip))
+    if attente:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Trop d'essais : réessayez dans {attente // 60 + 1} minute(s)",
+            headers={"Retry-After": str(attente)},
+        )
+    compte = comptes.par_email(email)
+    # Même message et même durée que le compte existe ou non
+    bon = verifier(corps.mot_de_passe, compte.mot_de_passe if compte else EMPREINTE_FACTICE)
+    if compte is None or not bon or not compte.actif:
+        par_compte.echec(email)
+        par_ip.echec(ip)
+        raise HTTPException(status_code=401, detail="E-mail ou mot de passe incorrect")
+    par_compte.effacer(email)
+    return _jeton_pour(compte, comptes)
+
+
+class ConfigEntra(BaseModel):
+    actif: bool
+    tenant_id: str = ""
+    client_id: str = ""
+
+
+class JetonEntra(BaseModel):
+    id_token: str = Field(min_length=20, max_length=20_000)
+    nonce: str = Field(min_length=16, max_length=200)
+
+
+@connexion.get("/entra/config")
+def config_entra() -> ConfigEntra:
+    """Ce dont l'interface a besoin pour envoyer vers Microsoft (rien de secret)."""
+    r = reglages_auth()
+    if not r.entra_actif():
+        return ConfigEntra(actif=False)
+    return ConfigEntra(
+        actif=True, tenant_id=r.entra_tenant_id.strip(), client_id=r.entra_client_id.strip()
+    )
+
+
+@connexion.post("/entra")
+def se_connecter_entra(corps: JetonEntra, comptes: Comptes) -> Jeton:
+    """Échange un id_token Microsoft contre un jeton AIPM. Le compte doit avoir été créé par
+    l'admin pédagogique (même e-mail) : la connexion ECE ne crée pas d'accès toute seule."""
+    if not reglages_auth().entra_actif():
+        raise HTTPException(status_code=404, detail="Connexion ECE non configurée")
+    try:
+        charge = verifier_jeton_entra(corps.id_token, corps.nonce)
+    except jwt.PyJWKClientError:
+        raise HTTPException(status_code=503, detail="Microsoft injoignable, réessayez") from None
+    except jwt.InvalidTokenError:
+        raise HTTPException(status_code=401, detail="Connexion Microsoft invalide") from None
+    email = str(charge.get("email") or charge.get("preferred_username") or "").strip().lower()
+    compte = comptes.par_email(email) if email else None
+    if compte is None or not compte.actif:
+        raise HTTPException(
+            status_code=403,
+            detail="Aucun accès AIPM pour ce compte : demandez-le à l'admin pédagogique",
+        )
+    return _jeton_pour(compte, comptes)
+
+
+def amorcer_admin(comptes: DepotComptes) -> bool:
+    """Crée le premier admin depuis ADMIN_EMAIL / ADMIN_MOT_DE_PASSE s'il n'y a encore aucun
+    admin actif. Ne touche à rien sinon. Renvoie True si un compte a été créé."""
+    r = reglages_auth()
+    if not r.admin_email or len(r.admin_mot_de_passe) < 10 or comptes.admins_actifs() > 0:
+        return False
+    if comptes.par_email(r.admin_email):
+        return False
+    comptes.creer(r.admin_nom, r.admin_email, "admin", hacher(r.admin_mot_de_passe))
+    return True
 
 
 @connexion.get("/me")

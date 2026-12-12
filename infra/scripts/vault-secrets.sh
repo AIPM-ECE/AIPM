@@ -7,8 +7,8 @@
 #   kubectl -n vault exec -it vault-0 -- sh /tmp/s.sh
 #
 # Les mots de passe internes (PostgreSQL, stockage objets) sont GÉNÉRÉS ici et ne
-# sont jamais affichés ; les clés externes (DeepSeek, Entra ID) sont saisies
-# masquées. Rien n'est écrit sur disque.
+# sont jamais affichés, comme la clé JWT ; les clés externes (DeepSeek, Entra ID) et le
+# premier admin sont saisis sans écho. Rien n'est écrit sur disque.
 # =============================================================================
 set -eu
 export VAULT_ADDR="${VAULT_ADDR:-http://127.0.0.1:8200}"
@@ -28,6 +28,14 @@ for env in staging prod; do
   existe "aipm/$env/db"     || vault kv put -mount=kv "aipm/$env/db" password="$(alea 40)" >/dev/null
   existe "aipm/$env/objets" || vault kv put -mount=kv "aipm/$env/objets" \
                                  root_user="aipm$(alea 8)" root_password="$(alea 48)" >/dev/null
+  # Clé de signature des jetons de connexion (JWT) : générée, jamais affichée
+  existe "aipm/$env/jwt"    || vault kv put -mount=kv "aipm/$env/jwt" secret="$(alea 64)" >/dev/null
+  # Premier admin pédagogique, créé par l'API au démarrage s'il n'existe aucun admin
+  if ! existe "aipm/$env/admin"; then
+    vault kv put -mount=kv "aipm/$env/admin" \
+      email="$(saisir "E-mail du premier admin pédagogique ($env, vide pour plus tard)")" \
+      password="$(saisir "Son mot de passe (10 caractères minimum)")" >/dev/null
+  fi
   if ! existe "aipm/$env/llm"; then
     vault kv put -mount=kv "aipm/$env/llm" api_key="$(saisir "Clé API DeepSeek ($env)")" >/dev/null
   fi

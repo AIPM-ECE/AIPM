@@ -404,9 +404,15 @@ jobs:
         if: success() || failure()
         run: |
           front=""; if [ "$AVEC_FRONTEND" = "true" ]; then front="http://frontend:3000"; fi
+          # Compte admin jetable généré par le service « secrets » (masqué dans les journaux)
+          E2E_ADMIN_EMAIL="$($COMPOSE exec -T secrets cat /secrets/api/ADMIN_EMAIL)"
+          E2E_ADMIN_MOT_DE_PASSE="$($COMPOSE exec -T secrets cat /secrets/api/ADMIN_MOT_DE_PASSE)"
+          echo "::add-mask::$E2E_ADMIN_MOT_DE_PASSE"
+          export E2E_ADMIN_EMAIL E2E_ADMIN_MOT_DE_PASSE
           docker run --rm --init --network aipm-ci_front --user "$(id -u):$(id -g)" \
             -e HOME=/tmp -e UV_FROZEN=1 -e UV_PROJECT_ENVIRONMENT=/tmp/venv \
             -e SELENIUM_URL=http://selenium:4444/wd/hub -e API_URL=http://api:8000 -e FRONTEND_URL="$front" \
+            -e E2E_ADMIN_EMAIL -e E2E_ADMIN_MOT_DE_PASSE \
             -v "$PWD:/work" -w /work "$UV_IMAGE" \
             uv run --with selenium pytest tests/e2e -q --junitxml=rapports/junit-e2e.xml
 

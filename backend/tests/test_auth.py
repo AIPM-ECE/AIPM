@@ -10,7 +10,14 @@ from aipm_backend.auth import depot_comptes
 from aipm_backend.comptes import DepotComptesMemoire, QuestionVue
 from aipm_backend.depot import DepotMemoire
 from aipm_backend.main import app, depot, modele_langage, recherche
-from aipm_backend.securite import creer_jeton, hacher, verifier
+from aipm_backend.securite import (
+    Limiteur,
+    creer_jeton,
+    hacher,
+    limiteur_comptes,
+    limiteur_ip,
+    verifier,
+)
 
 from .test_api import RechercheFixe
 
@@ -31,8 +38,11 @@ def client():
             depot_comptes: lambda: comptes,
             modele_langage: ModeleFactice,
             recherche: RechercheFixe,
+            limiteur_comptes: lambda: par_compte,
+            limiteur_ip: lambda: par_ip,
         }
     )
+    par_compte, par_ip = Limiteur(5, 900), Limiteur(30, 900)
     c = TestClient(app)
     c.comptes, c.projets = comptes, projets
     yield c
@@ -218,3 +228,136 @@ def test_tuteur_filtre_refus_et_avis(client):
     assert [q["id"] for q in client.get("/tuteur/questions?refus=true", headers=h).json()] == [2]
     avis = client.get("/tuteur/questions?avis_negatif=true", headers=h).json()
     assert avis[0]["commentaires"] == ["Source fausse"]
+
+
+def test_trop_d_essais_bloque_le_compte(client):
+    for _ in range(5):
+        r = client.post("/auth/login", json={"email": "admin@ece.fr", "mot_de_passe": "faux"})
+        assert r.status_code == 401
+    r = client.post("/auth/login", json={"email": "admin@ece.fr", "mot_de_passe": MDP["admin"]})
+    assert r.status_code == 429 and int(r.headers["Retry-After"]) > 0
+    # Les autres comptes ne sont pas bloqués
+    r = client.post("/auth/login", json={"email": "membre@ece.fr", "mot_de_passe": MDP["membre"]})
+    assert r.status_code == 200
+
+
+def test_limiteur_oublie_apres_la_fenetre(monkeypatch):
+    from aipm_backend import securite
+
+    temps = [1000.0]
+    monkeypatch.setattr(securite, "monotonic", lambda: temps[0])
+    lim = Limiteur(essais=2, fenetre_s=60)
+    lim.echec("x")
+    lim.echec("x")
+    assert lim.attente("x") > 0
+    temps[0] += 61
+    assert lim.attente("x") == 0
+
+
+def test_avis_sur_une_reponse(client):
+    r = client.post("/projects/1/ask", json={"question": "Rendu ?"}).json()
+    mid = r["message_id"]
+    assert mid == 1
+    avis = {"message_id": mid, "pouce": -1, "commentaire": "  Source fausse  "}
+    assert client.post("/feedback", json=avis).status_code == 201
+    assert client.projets.retours == [(1, -1, "Source fausse")]
+    assert client.post("/feedback", json={"message_id": 99, "pouce": 1}).status_code == 404
+    assert client.post("/feedback", json={"message_id": mid, "pouce": 0}).status_code == 422
+
+
+def test_premier_admin_cree_une_seule_fois(monkeypatch):
+    from aipm_backend import securite
+    from aipm_backend.auth import amorcer_admin
+
+    r = securite.reglages_auth()
+    monkeypatch.setattr(r, "admin_email", "premier@ece.fr")
+    monkeypatch.setattr(r, "admin_mot_de_passe", "mot-de-passe-long")
+    comptes = DepotComptesMemoire()
+    assert amorcer_admin(comptes) is True
+    assert comptes.par_email("premier@ece.fr").role == "admin"
+    assert verifier("mot-de-passe-long", comptes.par_email("premier@ece.fr").mot_de_passe)
+    assert amorcer_admin(comptes) is False  # un admin existe déjà : rien ne change
+    monkeypatch.setattr(r, "admin_mot_de_passe", "court")
+    assert amorcer_admin(DepotComptesMemoire()) is False
+
+
+# ---------- Connexion ECE (Entra ID), avec une fausse clé « Microsoft » ----------
+
+TENANT = "11111111-2222-3333-4444-555555555555"
+APPLI = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+
+
+@pytest.fixture
+def entra(client, monkeypatch):
+    from cryptography.hazmat.primitives.asymmetric import rsa
+
+    from aipm_backend import securite
+
+    cle = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    r = securite.reglages_auth()
+    monkeypatch.setattr(r, "entra_tenant_id", TENANT)
+    monkeypatch.setattr(r, "entra_client_id", APPLI)
+    monkeypatch.setattr(securite, "cle_publique_entra", lambda _jeton: cle.public_key())
+    return cle
+
+
+def id_token(cle, email="membre@ece.fr", nonce="n" * 24, aud=APPLI, tid=TENANT):
+    import time
+
+    import jwt
+
+    charge = {
+        "iss": f"https://login.microsoftonline.com/{tid}/v2.0",
+        "aud": aud,
+        "tid": tid,
+        "exp": int(time.time()) + 600,
+        "nonce": nonce,
+        "preferred_username": email,
+    }
+    return jwt.encode(charge, cle, algorithm="RS256")
+
+
+def test_config_entra(client, entra):
+    assert client.get("/auth/entra/config").json() == {
+        "actif": True,
+        "tenant_id": TENANT,
+        "client_id": APPLI,
+    }
+
+
+def test_config_entra_inactive_avec_valeurs_factices(client, monkeypatch):
+    from aipm_backend import securite
+
+    monkeypatch.setattr(securite.reglages_auth(), "entra_tenant_id", "ci")
+    monkeypatch.setattr(securite.reglages_auth(), "entra_client_id", "ci")
+    assert client.get("/auth/entra/config").json()["actif"] is False
+    corps = {"id_token": "x" * 30, "nonce": "n" * 24}
+    assert client.post("/auth/entra", json=corps).status_code == 404
+
+
+def test_connexion_entra_reussie(client, entra):
+    r = client.post("/auth/entra", json={"id_token": id_token(entra), "nonce": "n" * 24})
+    assert r.status_code == 200 and r.json()["utilisateur"]["role"] == "membre"
+
+
+@pytest.mark.parametrize(
+    "modif, code",
+    [
+        ({"nonce": "autre-nonce-0123456789"}, 401),
+        ({"aud": "une-autre-appli"}, 401),
+        ({"tid": "99999999-2222-3333-4444-555555555555"}, 401),
+        ({"email": "inconnu@ece.fr"}, 403),
+    ],
+)
+def test_connexion_entra_refusee(client, entra, modif, code):
+    jeton = id_token(entra, **modif)
+    r = client.post("/auth/entra", json={"id_token": jeton, "nonce": "n" * 24})
+    assert r.status_code == code
+
+
+def test_connexion_entra_signature_d_une_autre_cle(client, entra):
+    from cryptography.hazmat.primitives.asymmetric import rsa
+
+    pirate = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    r = client.post("/auth/entra", json={"id_token": id_token(pirate), "nonce": "n" * 24})
+    assert r.status_code == 401
