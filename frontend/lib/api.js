@@ -10,6 +10,7 @@
 //  Sans NEXT_PUBLIC_API_URL : mode démo (mots-clés sur DEMO_KB, aucun réseau, pièces jointes non lues).
 import { API_BASE, PROJECT_ID, DEMO_THRESHOLD } from "./config";
 import { DEMO_KB } from "./data";
+import { apiFetch } from "./session";
 
 const REFUS_PAR_DEFAUT =
   "Je n'ai pas trouvé de source fiable pour répondre. Je préfère ne pas inventer : posez la question à votre tuteur.";
@@ -18,13 +19,8 @@ export async function askAgent(question, role = "membre", pieces = []) {
   if (API_BASE) {
     const body = { question, role };
     if (pieces.length) body.pieces_jointes = pieces;
-    const res = await fetch(`${API_BASE}/projects/${encodeURIComponent(PROJECT_ID)}/ask`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    if (!res.ok) throw new Error("Erreur du serveur (" + res.status + ")");
-    const d = await res.json();
+    // Le jeton est joint par apiFetch : connecté, l'API prend le rôle du compte, pas celui-ci
+    const d = await apiFetch(`/projects/${encodeURIComponent(PROJECT_ID)}/ask`, { method: "POST", body });
     return {
       refus: !!d.refus,
       texte: d.texte || (d.refus ? REFUS_PAR_DEFAUT : ""),

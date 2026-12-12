@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { useApp } from "@/lib/store";
 import ThemeToggle from "@/components/ThemeToggle";
 import Logo from "@/components/Logo";
-import { IconSearch, IconDots, IconEdit, IconTrash, IconClose, IconMenu, IconNew, IconBook, IconFile, IconHelp } from "@/components/Icons";
+import { IconSearch, IconDots, IconEdit, IconTrash, IconClose, IconMenu, IconNew, IconBook, IconFile, IconHelp, IconShield, IconCap, IconChat } from "@/components/Icons";
+import { isAdmin, isTutor, roleLabel } from "@/lib/roles";
 import { API_BASE } from "@/lib/config";
 
 function groupLabel(ts) {
@@ -75,6 +76,14 @@ function Side({ route, curId }) {
           <button type="button" className="sx" aria-label="Fermer la recherche" onClick={closeSearch}><IconClose /></button>
         </div>
       )}
+      {(isAdmin(user) || isTutor(user)) && (
+        <>
+          <button className={"mi " + (route === "home" || route === "chat" ? "on" : "")} onClick={() => go("/")}><IconChat /> Assistant</button>
+          {isTutor(user) && <button className={"mi " + (route === "tuteur" ? "on" : "")} onClick={() => go("/tuteur")}><IconCap /> Espace tuteur</button>}
+          {isAdmin(user) && <button className={"mi " + (route === "admin" ? "on" : "")} onClick={() => go("/admin")}><IconShield /> Back office</button>}
+          <div className="sep" />
+        </>
+      )}
       <button className={"mi " + (route === "sources" ? "on" : "")} onClick={() => go("/sources")}><IconFile /> Mes sources</button>
       <button className="mi" onClick={() => toast("Le glossaire : bientôt disponible.")}><IconBook /> Glossaire</button>
       <button className="mi" onClick={() => toast("L'aide : bientôt disponible.")}><IconHelp /> Aide</button>
@@ -118,7 +127,7 @@ function Side({ route, curId }) {
       <div className="ece-row"><span className="ece-logo"><img src="/assets/logo-ece.svg" alt="ECE Engineering School" /></span><span>Projet ECE</span></div>
       <div className="user">
         <div className="av">{user.name.charAt(0).toUpperCase()}</div>
-        <div>{user.name}<small><button className="out" onClick={logout}>Se déconnecter</button></small></div>
+        <div className="who">{user.name}<small>{roleLabel(user.role)} · <button className="out" onClick={logout}>Se déconnecter</button></small></div>
       </div>
     </aside>
   );
