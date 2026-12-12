@@ -14,7 +14,10 @@ from aipm_agents.recherche import Recherche, RecherchePgvector
 from aipm_agents.reponse import repondre
 from aipm_agents.schemas import Reponse, Role
 from aipm_agents.vecteurs import EncodeurE5
+from aipm_backend.auth import Comptes, admin, connexion, public, tuteur, utilisateur_optionnel
+from aipm_backend.comptes import CompteVu
 from aipm_backend.depot import Depot, DepotSQL, ProjetVu
+from aipm_backend.securite import reglages_auth
 
 # PostgreSQL refuse le caractère nul et les entiers de plus de 32 bits : sans ces contrôles,
 # l'API répondrait 500 au lieu de 422.
@@ -77,6 +80,12 @@ app = FastAPI(
 )
 
 
+app.include_router(connexion)
+app.include_router(admin)
+app.include_router(tuteur)
+app.include_router(public)
+
+
 @app.get("/health")
 def sante() -> dict[str, str]:
     return {"statut": "ok"}
@@ -99,10 +108,20 @@ def demander(
     llm: Annotated[ModeleLangage, Depends(modele_langage)],
     rag: Annotated[Recherche, Depends(recherche)],
     base: Annotated[Depot, Depends(depot)],
+    comptes: Comptes,
+    compte: Annotated[CompteVu | None, Depends(utilisateur_optionnel)],
 ) -> Reponse:
+    if compte is None and reglages_auth().auth_obligatoire:
+        raise HTTPException(status_code=401, detail="Connexion requise")
+    plateforme = comptes.plateforme()
+    if plateforme.maintenance and (compte is None or compte.role != "admin"):
+        raise HTTPException(status_code=503, detail="AIPM est en maintenance")
     if not base.projet_existe(projet_id):
         raise HTTPException(status_code=404, detail=f"Projet {projet_id} inconnu")
-    passages = rag.chercher(corps.question, str(projet_id), corps.role)
-    reponse = repondre(corps.question, corps.role, passages, llm, reglages().seuil_confiance)
-    base.enregistrer(projet_id, corps.role, corps.question, reponse)
+    # Connecté : le rôle vient du jeton, jamais du corps (on ne peut pas se dire admin)
+    role = compte.role if compte else corps.role
+    seuil = plateforme.seuil_confiance or reglages().seuil_confiance
+    passages = rag.chercher(corps.question, str(projet_id), role)
+    reponse = repondre(corps.question, role, passages, llm, seuil)
+    base.enregistrer(projet_id, role, corps.question, reponse)
     return reponse
