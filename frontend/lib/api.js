@@ -15,6 +15,12 @@ import { apiFetch } from "./session";
 const REFUS_PAR_DEFAUT =
   "Je n'ai pas trouvé de source fiable pour répondre. Je préfère ne pas inventer : posez la question à votre tuteur.";
 
+// Avis anonyme sur une réponse (pouce : 1 ou -1). Mode démo : rien n'est envoyé.
+export async function sendFeedback(messageId, pouce, commentaire = "") {
+  if (!API_BASE || !messageId) return;
+  await apiFetch("/feedback", { method: "POST", body: { message_id: messageId, pouce, commentaire: commentaire || null } });
+}
+
 export async function askAgent(question, role = "membre", pieces = []) {
   if (API_BASE) {
     const body = { question, role };
@@ -27,6 +33,7 @@ export async function askAgent(question, role = "membre", pieces = []) {
       etiquette: d.etiquette ?? null,
       confiance: typeof d.confiance === "number" ? d.confiance : null,
       citations: Array.isArray(d.citations) ? d.citations : [],
+      message_id: d.message_id ?? null, // pour noter la réponse (POST /feedback)
     };
   }
   await new Promise((r) => setTimeout(r, 700));
