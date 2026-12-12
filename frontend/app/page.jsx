@@ -4,6 +4,7 @@ import { useApp } from "@/lib/store";
 import { USAGES } from "@/lib/data";
 import Shell from "@/components/Shell";
 import Composer from "@/components/Composer";
+import Logo from "@/components/Logo";
 import { useSend } from "@/lib/useSend";
 import { useRequireUser } from "@/lib/guard";
 
@@ -20,13 +21,14 @@ export default function Home() {
 
   if (!ok) return null;
   return (
-    <Shell route="home" composer={
-      <Composer inputRef={inputRef} onSend={(q, files) => send(q, null, files)}
-        placeholder={u ? "Votre question : " + u.title.toLowerCase() + "…" : "Ou posez directement votre question sur la gestion de projet…"} />
-    }>
+    <Shell route="home">
       <div className={"scroll home " + (u ? "picked" : "")} ref={scrollRef}>
-        <h1>Que voulez-vous gérer aujourd'hui, {user.name} ?</h1>
-        <p className="lead">Choisissez votre besoin pour une réponse adaptée, ou « Autre chose » pour écrire librement.</p>
+        <div className="col">
+        <Logo size={46} className="hero-logo" />
+        <h1>Bonjour {user.name}, sur quoi avance votre projet ?</h1>
+        <Composer hero inputRef={inputRef} onSend={(q, files) => send(q, null, files)}
+          placeholder={u ? "Votre question : " + u.title.toLowerCase() + "…" : "Posez votre question de gestion de projet…"} />
+        <p className="lead">Ou choisissez un besoin pour une réponse adaptée.</p>
         <div className="grid">
           {USAGES.map((x) => (
             <button key={x.key} className={"tile " + (x.other ? "other " : "") + (usage === x.key ? "on" : "")}
@@ -51,6 +53,7 @@ export default function Home() {
             )}
           </div>
         )}
+        </div>
       </div>
     </Shell>
   );

@@ -8,6 +8,7 @@ import { USAGES } from "@/lib/data";
 import Shell from "@/components/Shell";
 import Composer from "@/components/Composer";
 import Message from "@/components/Message";
+import Logo from "@/components/Logo";
 import FeedbackModal from "@/components/FeedbackModal";
 import { useSend } from "@/lib/useSend";
 
@@ -33,11 +34,11 @@ function Chat() {
   const u = USAGES.find((x) => x.key === c.usage) || USAGES[USAGES.length - 1];
 
   return (
-    <Shell route="chat" curId={id} composer={
+    <Shell route="chat" curId={id} title={u.title} composer={
       <Composer inputRef={inputRef} placeholder="Posez une autre question…" onSend={(q, files) => send(q, id, files)} />
     }>
       <div className="scroll" ref={scrollRef}>
-        <div className="tag">Besoin : <b>{u.title}</b></div>
+        <div className="col">
         {c.messages.map((m, i) => (
           <Message key={i} m={m}
             onUp={() => { setMessageFb(id, i, "up"); addFeedback({ vote: "up" }); toast("Merci pour votre avis."); }}
@@ -47,10 +48,11 @@ function Chat() {
         ))}
         {pending && (
           <div className="typing" role="status" aria-live="polite">
-            <img className="pulse" src="/assets/symbole.png" alt="" />
+            <Logo size={22} className="pulse" />
             <span>AIPM cherche dans les sources…</span>
           </div>
         )}
+        </div>
       </div>
       {modal !== null && (
         <FeedbackModal onCancel={() => setModal(null)}
