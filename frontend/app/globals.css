@@ -119,6 +119,14 @@ a{color:var(--acc)}
 .user .out{background:none;border:0;color:var(--gris);font-size:12.5px;padding:0}
 .user .out:hover{color:var(--txt);text-decoration:underline}
 
+/* Logo ECE (fichier officiel, couleurs d'origine) : pastille claire en mode nuit pour rester lisible */
+.ece-logo{display:inline-flex;align-items:center;border-radius:8px}
+.ece-logo img{display:block;height:22px;width:auto}
+[data-theme="dark"] .ece-logo{background:#fff;padding:4px 7px}
+.ece-row{display:flex;align-items:center;gap:10px;padding:10px 8px 4px;margin-top:auto;font-size:12.5px;color:var(--gris)}
+.ece-row + .user{margin-top:6px}
+.ece-foot{display:flex;align-items:center;justify-content:center;gap:10px;font-size:12.5px;color:var(--gris);margin-top:4px}
+
 /* ===== Boutons ===== */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;background:var(--ink);color:var(--ink-tx);border-radius:999px;padding:10px 18px;font-weight:600;font-size:14.5px}
 .btn:hover{opacity:.88}

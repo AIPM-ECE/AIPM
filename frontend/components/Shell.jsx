@@ -115,6 +115,7 @@ function Side({ route, curId }) {
           </div>
         );
       })}
+      <div className="ece-row"><span className="ece-logo"><img src="/assets/logo-ece.svg" alt="ECE Engineering School" /></span><span>Projet ECE</span></div>
       <div className="user">
         <div className="av">{user.name.charAt(0).toUpperCase()}</div>
         <div>{user.name}<small><button className="out" onClick={logout}>Se déconnecter</button></small></div>

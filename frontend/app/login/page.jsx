@@ -37,6 +37,7 @@ export default function Login() {
       </form>
       <a href="#/login" onClick={(e) => { e.preventDefault(); toast("Réinitialisation du mot de passe : à brancher."); }}>Mot de passe oublié ?</a>
       <p className="note">Pas encore de compte ? Demandez un accès à l'équipe du projet. Vos avis restent anonymes.</p>
+      <div className="ece-foot"><span className="ece-logo"><img src="/assets/logo-ece.svg" alt="ECE Engineering School" /></span><span>Un projet de l'ECE</span></div>
       <p className="note proto">Prototype : la vérification réelle (Microsoft Entra ID, comptes externes) reste à brancher.</p>
     </div></div>
   );
