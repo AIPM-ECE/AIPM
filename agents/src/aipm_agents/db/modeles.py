@@ -46,6 +46,15 @@ class Utilisateur(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     nom: Mapped[str] = mapped_column(String(120))
     email: Mapped[str] = mapped_column(String(255), unique=True)
+    # Empreinte scrypt du mot de passe (jamais le mot de passe). Vide pour un compte
+    # qui ne se connectera que par l'ECE (Entra ID) ou Moodle (LTI).
+    mot_de_passe: Mapped[str | None] = mapped_column(String(255))
+    # Rôle sur la plateforme (accès au back office, à l'espace tuteur). Le rôle dans un
+    # projet reste porté par Membre.
+    role: Mapped[str] = mapped_column(ROLES, server_default="membre")
+    actif: Mapped[bool] = mapped_column(server_default="true")
+    cree_le: Mapped[datetime] = mapped_column(server_default=func.now())
+    derniere_connexion: Mapped[datetime | None]
 
     adhesions: Mapped[list["Membre"]] = relationship(back_populates="utilisateur")
 
@@ -115,6 +124,17 @@ class Retour(Base):
     message: Mapped[Message] = relationship(back_populates="retours")
 
     __table_args__ = (CheckConstraint("pouce IN (-1, 1)", name="pouce_valide"),)
+
+
+class Parametre(Base):
+    """Réglage de la plateforme modifiable depuis le back office (seuil de confiance,
+    message d'accueil, maintenance). Absent = valeur par défaut de l'application."""
+
+    __tablename__ = "parametres"
+
+    cle: Mapped[str] = mapped_column(String(60), primary_key=True)
+    valeur: Mapped[dict] = mapped_column(JSON)
+    modifie_le: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
 
 
 # ---------- Partie connaissance ----------

@@ -11,6 +11,7 @@ import Message from "@/components/Message";
 import Logo from "@/components/Logo";
 import FeedbackModal from "@/components/FeedbackModal";
 import { useSend } from "@/lib/useSend";
+import { sendFeedback } from "@/lib/api";
 
 function Chat() {
   const ok = useRequireUser();
@@ -41,7 +42,10 @@ function Chat() {
         <div className="col">
         {c.messages.map((m, i) => (
           <Message key={i} m={m}
-            onUp={() => { setMessageFb(id, i, "up"); addFeedback({ vote: "up" }); toast("Merci pour votre avis."); }}
+            onUp={() => {
+              setMessageFb(id, i, "up"); addFeedback({ vote: "up" }); toast("Merci pour votre avis.");
+              sendFeedback(m.message_id, 1).catch(() => {});
+            }}
             onDown={() => setModal(i)}
             onTutor={() => toast("Demande transmise au tuteur (démo : aucun message réel envoyé).")}
             onReformulate={() => inputRef.current?.focus()} />
@@ -59,6 +63,8 @@ function Chat() {
           onSend={(reason, comment) => {
             setMessageFb(id, modal, "down");
             addFeedback({ vote: "down", reason, comment });
+            const texte = [reason, comment].filter(Boolean).join(" : ");
+            sendFeedback(c.messages[modal]?.message_id, -1, texte).catch(() => {});
             setModal(null);
             toast("Merci, votre avis a été enregistré.");
           }} />

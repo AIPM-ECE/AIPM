@@ -4,6 +4,8 @@ from fastapi.testclient import TestClient
 from aipm_agents.llm import ModeleDemo, ModeleFactice
 from aipm_agents.recherche import RechercheVide
 from aipm_agents.schemas import Passage
+from aipm_backend.auth import depot_comptes
+from aipm_backend.comptes import DepotComptesMemoire
 from aipm_backend.depot import DepotMemoire
 from aipm_backend.main import app, depot, modele_langage, recherche
 
@@ -27,7 +29,12 @@ def client():
     """Aucun accès à la base ni au modèle e5 : tout est remplacé par des doublures."""
     memoire = DepotMemoire()
     app.dependency_overrides.update(
-        {depot: lambda: memoire, modele_langage: ModeleFactice, recherche: RechercheFixe}
+        {
+            depot: lambda: memoire,
+            depot_comptes: DepotComptesMemoire,
+            modele_langage: ModeleFactice,
+            recherche: RechercheFixe,
+        }
     )
     # TestClient sans `with` : le démarrage de l'API (chargement du modèle e5, 1,1 Go)
     # n'est pas lancé, les tests restent rapides et la CI ne télécharge rien

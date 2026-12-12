@@ -182,11 +182,18 @@ def main(argv: list[str] | None = None) -> int:
         "--projet", type=int, help="Numéro d'un espace projet existant (par défaut : en créer un)"
     )
     parseur.add_argument("--version", default="", help="Version testée, notée dans le résumé")
+    # Jeton AIPM (POST /auth/login), nécessaire quand l'API exige la connexion
+    # (AUTH_OBLIGATOIRE=true). Avec un jeton, l'API prend le rôle du compte : la colonne
+    # « role » du jeu de questions est alors ignorée.
+    parseur.add_argument(
+        "--jeton", default=os.environ.get("AIPM_JETON", ""), help=argparse.SUPPRESS
+    )
     args = parseur.parse_args(argv)
 
     questions = charger_questions()
     notes = []
-    with httpx.Client(base_url=args.api_url, timeout=30.0) as client:
+    entetes = {"Authorization": f"Bearer {args.jeton}"} if args.jeton else {}
+    with httpx.Client(base_url=args.api_url, timeout=30.0, headers=entetes) as client:
         projet = args.projet if args.projet is not None else creer_projet(client)
         for question in questions:
             reponse, duree = interroger(client, projet, question)
