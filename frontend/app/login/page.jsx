@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useApp } from "@/lib/store";
 import ThemeToggle from "@/components/ThemeToggle";
+import Logo from "@/components/Logo";
 
 export default function Login() {
   const { login, toast, user } = useApp();
@@ -24,7 +25,7 @@ export default function Login() {
     <div className="login">
       <ThemeToggle variant="corner" />
       <div className="card">
-      <img src="/assets/logo.png" alt="AIPM" />
+      <div className="card-brand"><Logo size={52} /><b>AIPM</b><span>Assistant de gestion de projet · ECE</span></div>
       <p className="note" style={{ fontSize: 14 }}>Connectez-vous pour utiliser l'assistant. L'accès est réservé aux personnes autorisées.</p>
       <button className="btn block" onClick={() => login("Manager", "ece")}>Continuer avec le compte ECE (Microsoft)</button>
       <div className="or">ou, utilisateur externe</div>
@@ -36,7 +37,7 @@ export default function Login() {
       </form>
       <a href="#/login" onClick={(e) => { e.preventDefault(); toast("Réinitialisation du mot de passe : à brancher."); }}>Mot de passe oublié ?</a>
       <p className="note">Pas encore de compte ? Demandez un accès à l'équipe du projet. Vos avis restent anonymes.</p>
-      <p className="note" style={{ color: "#8A5A00" }}>Prototype : la vérification réelle (Microsoft Entra ID, comptes externes) reste à brancher.</p>
+      <p className="note proto">Prototype : la vérification réelle (Microsoft Entra ID, comptes externes) reste à brancher.</p>
     </div></div>
   );
 }
