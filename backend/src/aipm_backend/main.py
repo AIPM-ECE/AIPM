@@ -147,7 +147,7 @@ def demander(
     # Connecté : le rôle vient du jeton, jamais du corps (on ne peut pas se dire admin)
     role = compte.role if compte else corps.role
     seuil = plateforme.seuil_confiance or reglages().seuil_confiance
-    passages = rag.chercher(corps.question, str(projet_id), role)
+    passages = rag.chercher(corps.question, str(projet_id), role, k=reglages().k_passages)
     reponse = repondre(corps.question, role, passages, llm, seuil)
     message_id = base.enregistrer(projet_id, role, corps.question, reponse)
     return ReponseEnregistree(**reponse.model_dump(), message_id=message_id)
