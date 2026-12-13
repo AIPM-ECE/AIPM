@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useApp } from "@/lib/store";
 import ThemeToggle from "@/components/ThemeToggle";
 import Logo from "@/components/Logo";
-import { IconSearch, IconDots, IconEdit, IconTrash, IconClose, IconMenu, IconNew, IconBook, IconFile, IconHelp, IconShield, IconCap, IconChat } from "@/components/Icons";
+import { IconSearch, IconDots, IconEdit, IconTrash, IconClose, IconMenu, IconNew, IconBook, IconFile, IconHelp, IconChat, IconGrid, IconInbox, IconUsers, IconSliders } from "@/components/Icons";
 import { isAdmin, isTutor, roleLabel } from "@/lib/roles";
 import { API_BASE } from "@/lib/config";
 
@@ -19,6 +19,10 @@ function groupLabel(ts) {
 const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const matches = (c, q) =>
   norm(c.title).includes(q) || c.messages.some((m) => norm(m.text || m.texte).includes(q));
+
+function Item({ to, on, icon, label, go }) {
+  return <button className={"mi " + (on ? "on" : "")} aria-current={on ? "page" : undefined} onClick={() => go(to)}>{icon} {label}</button>;
+}
 
 function Side({ route, curId }) {
   const { user, convs, logout, setMenuOpen, setUsage, toast, deleteConv, renameConv } = useApp();
@@ -76,17 +80,32 @@ function Side({ route, curId }) {
           <button type="button" className="sx" aria-label="Fermer la recherche" onClick={closeSearch}><IconClose /></button>
         </div>
       )}
-      {(isAdmin(user) || isTutor(user)) && (
-        <>
+      <nav className="nav" aria-label="Navigation">
+        {(isAdmin(user) || isTutor(user)) && (
           <button className={"mi " + (route === "home" || route === "chat" ? "on" : "")} onClick={() => go("/")}><IconChat /> Assistant</button>
-          {isTutor(user) && <button className={"mi " + (route === "tuteur" ? "on" : "")} onClick={() => go("/tuteur")}><IconCap /> Espace tuteur</button>}
-          {isAdmin(user) && <button className={"mi " + (route === "admin" ? "on" : "")} onClick={() => go("/admin")}><IconShield /> Back office</button>}
-          <div className="sep" />
-        </>
-      )}
-      <button className={"mi " + (route === "sources" ? "on" : "")} onClick={() => go("/sources")}><IconFile /> Mes sources</button>
-      <button className="mi" onClick={() => toast("Le glossaire : bientôt disponible.")}><IconBook /> Glossaire</button>
-      <button className="mi" onClick={() => toast("L'aide : bientôt disponible.")}><IconHelp /> Aide</button>
+        )}
+        {isAdmin(user) && (
+          <>
+            <div className="grp">BACK OFFICE</div>
+            <Item to="/admin" on={route === "admin"} icon={<IconGrid />} label="Dashboard" go={go} />
+            <Item to="/admin/utilisateurs" on={route === "admin-users"} icon={<IconUsers />} label="Utilisateurs" go={go} />
+            <Item to="/admin/plateforme" on={route === "admin-plat"} icon={<IconSliders />} label="Plateforme" go={go} />
+            <Item to="/sources" on={route === "sources"} icon={<IconFile />} label="Sources" go={go} />
+          </>
+        )}
+        {isTutor(user) && (
+          <>
+            <div className="grp">ESPACE TUTEUR</div>
+            <Item to="/tuteur" on={route === "tuteur"} icon={<IconGrid />} label={isAdmin(user) ? "Dashboard tuteur" : "Dashboard"} go={go} />
+            <Item to="/tuteur/questions" on={route === "tuteur-q"} icon={<IconInbox />} label="Questions à traiter" go={go} />
+          </>
+        )}
+        {(isAdmin(user) || isTutor(user)) && <div className="grp">RESSOURCES</div>}
+        {!isAdmin(user) && <Item to="/sources" on={route === "sources"} icon={<IconFile />} label="Sources validées" go={go} />}
+        <Item to="/glossaire" on={route === "glossaire"} icon={<IconBook />} label="Glossaire" go={go} />
+        <Item to="/aide" on={route === "aide"} icon={<IconHelp />} label="Aide" go={go} />
+      </nav>
+      {convs.length > 0 && <div className="grp">CONVERSATIONS</div>}
       {convs.length === 0 && <div className="tag" style={{ padding: "8px 12px" }}>Aucune conversation pour l'instant.</div>}
       {convs.length > 0 && list.length === 0 && <div className="tag" style={{ padding: "8px 12px" }}>Aucun résultat pour « {query.trim()} ».</div>}
       {list.map((c) => {

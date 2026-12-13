@@ -40,18 +40,18 @@ export const SOURCES = [
 // Base d'exemples du MODE DÉMO : ce ne sont PAS des réponses produites par l'agent réel.
 export const DEMO_KB = [
   { keys: ["risque", "risk"], label: "ECE", confidence: 0.87,
-    answer: "Listez les principaux risques, évaluez-les avec le modèle d'évaluation des risques de la charte, puis indiquez pour chacun une mesure et un responsable.",
+    answer: "Listez les principaux risques, évaluez-les avec le modèle d'évaluation des risques de la charte, puis indiquez pour chacun une mesure et un responsable [1]. Le modèle d'évaluation des risques de la charte sert à les classer [2].",
     sources: [{ id: "S03", title: "PMF Module 2 : Initiation" }, { id: "S13", title: "Modèles PBP, Project_Charter_Risk_Evaluator" }] },
   { keys: ["réunion", "reunion", "ordre du jour", "compte rendu", "meeting"], label: "ECE", confidence: 0.82,
-    answer: "Préparez un ordre du jour avec l'objectif, les points à traiter, leur durée et un responsable. Envoyez-le avant la réunion, puis rédigez un compte rendu avec les décisions et les actions.",
+    answer: "Préparez un ordre du jour avec l'objectif, les points à traiter, leur durée et un responsable. Envoyez-le avant la réunion, puis rédigez un compte rendu avec les décisions et les actions [1]. Le modèle d'ordre du jour de l'école vous fait gagner du temps [2].",
     sources: [{ id: "S12", title: "Good Meetings Practice Document" }, { id: "S13", title: "Modèles PBP, Meeting Agenda" }] },
   { keys: ["planning", "planifier", "wbs", "lots", "échéance", "echeance", "tâche", "tache"], label: "ECE", confidence: 0.8,
-    answer: "Découpez le projet en lots (WBS), estimez chaque lot, puis placez-les dans le calendrier en identifiant le chemin critique et une marge de sécurité.",
+    answer: "Découpez le projet en lots (WBS), estimez chaque lot, puis placez-les dans le calendrier en identifiant le chemin critique et une marge de sécurité [1]. Le modèle de Project Plan de l'école donne la structure attendue [2].",
     sources: [{ id: "S05", title: "PMF Module 4 : Resources & costs" }, { id: "S13", title: "Modèles PBP, Project_Plan_Template" }] },
   { keys: ["rapport", "avancement", "statut", "délai", "delai", "budget"], label: "ECE", confidence: 0.78,
-    answer: "Un rapport d'avancement résume l'état du projet (délai, budget, risques), les réalisations de la période et les prochaines étapes. Utilisez le modèle de rapport d'état de l'école.",
+    answer: "Un rapport d'avancement résume l'état du projet (délai, budget, risques), les réalisations de la période et les prochaines étapes. Utilisez le modèle de rapport d'état de l'école [1] [2].",
     sources: [{ id: "S07", title: "PMF Module 6 : Execution & Monitoring" }, { id: "S13", title: "Modèles PBP, Status Report" }] },
   { keys: ["scrum", "agile", "sprint"], label: "Pratique", confidence: 0.85,
-    answer: "Scrum organise le travail en sprints courts avec trois rôles (Product Owner, Scrum Master, équipe) et des réunions régulières : planification, point quotidien, revue et rétrospective.",
+    answer: "Scrum organise le travail en sprints courts avec trois rôles (Product Owner, Scrum Master, équipe) et des réunions régulières : planification, point quotidien, revue et rétrospective [1].",
     sources: [{ id: "S19", title: "The Scrum Guide" }] }
 ];

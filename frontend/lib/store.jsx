@@ -71,13 +71,21 @@ export function AppProvider({ children }) {
   const addMessage = (id, msg) =>
     setData((d) => ({
       ...d,
-      convs: d.convs.map((c) => (c.id === id ? { ...c, ts: Date.now(), messages: [...c.messages, msg] } : c)),
+      convs: d.convs.map((c) => (c.id === id ? { ...c, ts: Date.now(), messages: [...c.messages, { ts: Date.now(), ...msg }] } : c)),
     }));
-  const setMessageFb = (id, i, fb) =>
+  // fbComment : le commentaire anonyme d'un 👎 (gardé pour l'espace tuteur en mode démo)
+  const setMessageFb = (id, i, fb, fbComment = "") =>
     setData((d) => ({
       ...d,
       convs: d.convs.map((c) =>
-        c.id === id ? { ...c, messages: c.messages.map((m, k) => (k === i ? { ...m, fb } : m)) } : c
+        c.id === id ? { ...c, messages: c.messages.map((m, k) => (k === i ? { ...m, fb, fbComment } : m)) } : c
+      ),
+    }));
+  const replaceMessage = (id, i, msg) =>
+    setData((d) => ({
+      ...d,
+      convs: d.convs.map((c) =>
+        c.id === id ? { ...c, messages: c.messages.map((m, k) => (k === i ? { ts: Date.now(), ...msg } : m)) } : c
       ),
     }));
   // Avis anonyme : ni nom ni e-mail.
@@ -86,7 +94,7 @@ export function AppProvider({ children }) {
   const value = {
     ready, user: data.user, convs: data.convs, feedback: data.feedback,
     menuOpen, setMenuOpen, usage, setUsage, pendingId, setPendingId, toast, toastMsg,
-    login, logout, createConv, deleteConv, renameConv, addMessage, setMessageFb, addFeedback,
+    login, logout, createConv, deleteConv, renameConv, addMessage, replaceMessage, setMessageFb, addFeedback,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
