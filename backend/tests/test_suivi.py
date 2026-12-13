@@ -226,14 +226,19 @@ def test_admin_ajoute_une_source(sources):
     ],
 )
 def test_ajout_refuse(sources, nom, contenu, code):
-    assert envoyer(sources, nom, contenu).status_code == code
+    reponse = envoyer(sources, nom, contenu)
+    assert reponse.status_code == code
     assert sources.comptes.ajouts == []
 
 
 def test_ajout_et_retrait_reserves_a_l_admin(sources):
-    assert envoyer(sources, "a.pdf", b"%PDF-1", role="tuteur").status_code == 403
-    m = entete(sources, "membre")
-    assert sources.delete("/admin/sources/1", headers=m).status_code == 403
+    # Chaque requête est faite hors de l'assert : avec python -O, elle serait sinon sautée.
+    tuteur = envoyer(sources, "a.pdf", b"%PDF-1", role="tuteur")
+    assert tuteur.status_code == 403
+    membre = sources.delete("/admin/sources/1", headers=entete(sources, "membre"))
+    assert membre.status_code == 403
     h = entete(sources, "admin")
-    assert sources.delete("/admin/sources/1", headers=h).status_code == 204
-    assert sources.delete("/admin/sources/1", headers=h).status_code == 404
+    retrait = sources.delete("/admin/sources/1", headers=h)
+    assert retrait.status_code == 204
+    second_retrait = sources.delete("/admin/sources/1", headers=h)
+    assert second_retrait.status_code == 404
