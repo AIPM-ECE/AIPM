@@ -4,7 +4,8 @@ Même principe que depot.py : une interface commune, la base PostgreSQL en vrai,
 une version en mémoire pour les tests.
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Any, Protocol
 
 from pydantic import BaseModel
@@ -13,6 +14,18 @@ from sqlalchemy.orm import Session
 
 from aipm_agents.db import modeles as m
 from aipm_agents.schemas import Role
+from aipm_backend.suivi import (
+    JOURS_SERIE,
+    AvisVu,
+    CitationVue,
+    LigneMessage,
+    PassageVu,
+    QuestionDetail,
+    ReponseTuteur,
+    SourceDetail,
+    Tableau,
+    calculer_tableau,
+)
 
 ROLES: tuple[Role, ...] = ("membre", "chef_de_projet", "tuteur", "admin")
 
@@ -66,6 +79,9 @@ class QuestionVue(BaseModel):
     cree_le: datetime | None = None
     pouces_bas: int = 0
     commentaires: list[str] = []
+    reponse: str = ""
+    traite_le: datetime | None = None
+    action: str | None = None
 
 
 class SourceVue(BaseModel):
@@ -91,9 +107,24 @@ class DepotComptes(Protocol):
     def enregistrer_plateforme(self, reglages: Plateforme) -> Plateforme: ...
     def statistiques(self) -> Statistiques: ...
     def questions(
-        self, refus_seulement: bool, avec_avis_negatif: bool, limite: int
+        self,
+        refus_seulement: bool,
+        avec_avis_negatif: bool,
+        limite: int,
+        a_traiter: bool | None = None,
     ) -> list[QuestionVue]: ...
     def sources(self) -> list[SourceVue]: ...
+    def tableau(self, admin: bool) -> Tableau: ...
+    def question(self, message_id: int) -> QuestionDetail | None: ...
+    def traiter(
+        self, message_id: int, action: str | None, note: str | None
+    ) -> QuestionDetail | None: ...
+    def reponses_tuteurs(self, limite: int) -> list[ReponseTuteur]: ...
+    def source(self, source_id: int) -> SourceDetail | None: ...
+    def ajouter_source(
+        self, chemin: Path, titre: str, etiquette: str, categorie: str, encodeur: Any
+    ) -> str: ...
+    def supprimer_source(self, source_id: int) -> bool: ...
 
 
 def _compte(u: m.Utilisateur) -> Compte:
@@ -210,7 +241,11 @@ class DepotComptesSQL:
             )
 
     def questions(
-        self, refus_seulement: bool, avec_avis_negatif: bool, limite: int
+        self,
+        refus_seulement: bool,
+        avec_avis_negatif: bool,
+        limite: int,
+        a_traiter: bool | None = None,
     ) -> list[QuestionVue]:
         with Session(self.moteur) as session:
             requete = (
@@ -225,6 +260,10 @@ class DepotComptesSQL:
                 requete = requete.where(
                     m.Message.retours.any(m.Retour.pouce == -1)  # type: ignore[attr-defined]
                 )
+            if a_traiter is True:
+                requete = requete.where(m.Message.traite_le.is_(None))
+            elif a_traiter is False:
+                requete = requete.where(m.Message.traite_le.is_not(None))
             vues = []
             for message, projet in session.execute(requete):
                 negatifs = [r for r in message.retours if r.pouce == -1]
@@ -239,6 +278,9 @@ class DepotComptesSQL:
                         cree_le=message.cree_le,
                         pouces_bas=len(negatifs),
                         commentaires=[r.commentaire for r in negatifs if r.commentaire],
+                        reponse=message.reponse[:400],
+                        traite_le=message.traite_le,
+                        action=message.action_tuteur,
                     )
                 )
             return vues
@@ -265,6 +307,157 @@ class DepotComptesSQL:
                 for s, nombre in session.execute(requete)
             ]
 
+    # ---------- Tableaux de bord, traitement, sources ----------
+
+    def tableau(self, admin: bool) -> Tableau:
+        with Session(self.moteur) as session:
+            # L'heure de la base, pour que « aujourd'hui » soit celui des dates enregistrées
+            maintenant = session.scalar(select(func.localtimestamp()))
+            depuis = maintenant - timedelta(days=JOURS_SERIE)
+            haut = (
+                select(func.count())
+                .where(m.Retour.message_id == m.Message.id, m.Retour.pouce == 1)
+                .scalar_subquery()
+            )
+            bas = (
+                select(func.count())
+                .where(m.Retour.message_id == m.Message.id, m.Retour.pouce == -1)
+                .scalar_subquery()
+            )
+            requete = select(
+                m.Message.id,
+                m.Message.role,
+                m.Message.question,
+                m.Message.refus,
+                m.Message.confiance,
+                m.Message.cree_le,
+                m.Message.citations,
+                m.Message.traite_le,
+                haut,
+                bas,
+            ).where(m.Message.cree_le >= depuis)
+            lignes = [LigneMessage(*ligne) for ligne in session.execute(requete)]
+            total = session.scalar(select(func.count()).select_from(m.Message)) or 0
+            vue = calculer_tableau(lignes, maintenant, total)
+            # Refus et avis encore à traiter, même plus anciens que la série
+            vue.refus_a_traiter = session.scalar(
+                select(func.count())
+                .select_from(m.Message)
+                .where(m.Message.refus.is_(True), m.Message.traite_le.is_(None))
+            )
+            vue.avis_a_traiter = session.scalar(
+                select(func.count())
+                .select_from(m.Message)
+                .where(
+                    m.Message.traite_le.is_(None),
+                    m.Message.retours.any(m.Retour.pouce == -1),  # type: ignore[attr-defined]
+                )
+            )
+            if admin:
+                stats = self.statistiques()
+                vue.comptes = stats.utilisateurs
+                vue.projets = stats.projets
+                vue.connectes_7j = session.scalar(
+                    select(func.count())
+                    .select_from(m.Utilisateur)
+                    .where(m.Utilisateur.derniere_connexion >= maintenant - timedelta(days=7))
+                )
+                vue.sources = session.scalar(select(func.count()).select_from(m.Source))
+                vue.passages = session.scalar(select(func.count()).select_from(m.Passage))
+            return vue
+
+    def _detail(self, session: Session, message: m.Message) -> QuestionDetail:
+        return QuestionDetail(
+            id=message.id,
+            projet=message.projet.nom,
+            role=message.role,
+            question=message.question,
+            reponse=message.reponse,
+            citations=[CitationVue(**c) for c in message.citations or []],
+            confiance=message.confiance,
+            refus=message.refus,
+            cree_le=message.cree_le,
+            avis=[
+                AvisVu(pouce=r.pouce, commentaire=r.commentaire, cree_le=r.cree_le)
+                for r in message.retours
+            ],
+            traite_le=message.traite_le,
+            action=message.action_tuteur,
+            note_tuteur=message.note_tuteur,
+        )
+
+    def question(self, message_id: int) -> QuestionDetail | None:
+        with Session(self.moteur) as session:
+            message = session.get(m.Message, message_id)
+            return self._detail(session, message) if message else None
+
+    def traiter(
+        self, message_id: int, action: str | None, note: str | None
+    ) -> QuestionDetail | None:
+        with Session(self.moteur) as session, session.begin():
+            message = session.get(m.Message, message_id)
+            if message is None:
+                return None
+            message.action_tuteur = action
+            message.note_tuteur = note if action else None
+            message.traite_le = session.scalar(select(func.localtimestamp())) if action else None
+            session.flush()
+            return self._detail(session, message)
+
+    def reponses_tuteurs(self, limite: int) -> list[ReponseTuteur]:
+        with Session(self.moteur) as session:
+            requete = (
+                select(m.Message)
+                .where(m.Message.action_tuteur == "repondu", m.Message.note_tuteur.is_not(None))
+                .order_by(m.Message.traite_le.desc())
+                .limit(limite)
+            )
+            return [
+                ReponseTuteur(
+                    id=x.id, question=x.question, reponse=x.note_tuteur or "", traite_le=x.traite_le
+                )
+                for x in session.scalars(requete)
+            ]
+
+    def source(self, source_id: int) -> SourceDetail | None:
+        with Session(self.moteur) as session:
+            s = session.get(m.Source, source_id)
+            if s is None:
+                return None
+            passages = session.scalars(
+                select(m.Passage).where(m.Passage.source_id == s.id).order_by(m.Passage.id)
+            )
+            return SourceDetail(
+                id=s.id,
+                titre=s.titre,
+                type=s.type,
+                etiquette=s.etiquette,
+                categorie=s.categorie,
+                version=s.version,
+                ajoutee_le=s.ajoutee_le,
+                passages=[
+                    PassageVu(section=p.section, page=p.page, texte=p.texte) for p in passages
+                ],
+            )
+
+    def ajouter_source(
+        self, chemin: Path, titre: str, etiquette: str, categorie: str, encodeur: Any
+    ) -> str:
+        from aipm_ingestion.catalogue import Document
+        from aipm_ingestion.indexer import indexer_document
+
+        document = Document("ADMIN", titre, chemin, etiquette, categorie)
+        with Session(self.moteur) as session:
+            return indexer_document(session, document, encodeur)
+
+    def supprimer_source(self, source_id: int) -> bool:
+        with Session(self.moteur) as session, session.begin():
+            s = session.get(m.Source, source_id)
+            if s is None:
+                return False
+            session.delete(s)  # ses passages partent avec elle (cascade)
+            return True
+
 
 class DepotComptesMemoire:
     """Pour les tests : mêmes méthodes, rien n'est écrit dans la base."""
@@ -274,6 +467,12 @@ class DepotComptesMemoire:
         self.reglages = Plateforme()
         self.questions_vues: list[QuestionVue] = []
         self.sources_vues: list[SourceVue] = []
+        self.details: dict[int, QuestionDetail] = {}
+        self.lignes: list[LigneMessage] = []
+        self.sources_detail: dict[int, SourceDetail] = {}
+        self.ajouts: list[
+            tuple[str, str, str, str]
+        ] = []  # (titre, extension, étiquette, catégorie)
 
     def par_email(self, email: str) -> Compte | None:
         return next((c for c in self.comptes if c.email == email.lower()), None)
@@ -335,14 +534,69 @@ class DepotComptesMemoire:
         )
 
     def questions(
-        self, refus_seulement: bool, avec_avis_negatif: bool, limite: int
+        self,
+        refus_seulement: bool,
+        avec_avis_negatif: bool,
+        limite: int,
+        a_traiter: bool | None = None,
     ) -> list[QuestionVue]:
         vues = [
             q
             for q in self.questions_vues
-            if (q.refus or not refus_seulement) and (q.pouces_bas or not avec_avis_negatif)
+            if (q.refus or not refus_seulement)
+            and (q.pouces_bas or not avec_avis_negatif)
+            and (a_traiter is None or (q.traite_le is None) == a_traiter)
         ]
         return vues[:limite]
 
     def sources(self) -> list[SourceVue]:
         return list(self.sources_vues)
+
+    def tableau(self, admin: bool) -> Tableau:
+        vue = calculer_tableau(self.lignes, datetime.now(), len(self.lignes))
+        if admin:
+            stats = self.statistiques()
+            vue.comptes, vue.projets, vue.connectes_7j = stats.utilisateurs, 0, 0
+            vue.sources = len(self.sources_vues)
+            vue.passages = sum(s.passages for s in self.sources_vues)
+        return vue
+
+    def question(self, message_id: int) -> QuestionDetail | None:
+        return self.details.get(message_id)
+
+    def traiter(
+        self, message_id: int, action: str | None, note: str | None
+    ) -> QuestionDetail | None:
+        detail = self.details.get(message_id)
+        if detail is None:
+            return None
+        detail.action = action  # type: ignore[assignment]
+        detail.note_tuteur = note if action else None
+        detail.traite_le = datetime.now() if action else None
+        for q in self.questions_vues:
+            if q.id == message_id:
+                q.traite_le, q.action = detail.traite_le, action
+        return detail
+
+    def reponses_tuteurs(self, limite: int) -> list[ReponseTuteur]:
+        return [
+            ReponseTuteur(
+                id=d.id, question=d.question, reponse=d.note_tuteur, traite_le=d.traite_le
+            )
+            for d in self.details.values()
+            if d.action == "repondu" and d.note_tuteur
+        ][:limite]
+
+    def source(self, source_id: int) -> SourceDetail | None:
+        return self.sources_detail.get(source_id)
+
+    def ajouter_source(
+        self, chemin: Path, titre: str, etiquette: str, categorie: str, encodeur: Any
+    ) -> str:
+        self.ajouts.append((titre, chemin.suffix, etiquette, categorie))
+        return "ajouté"
+
+    def supprimer_source(self, source_id: int) -> bool:
+        avant = len(self.sources_vues)
+        self.sources_vues = [s for s in self.sources_vues if s.id != source_id]
+        return len(self.sources_vues) < avant

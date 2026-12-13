@@ -71,6 +71,7 @@ def _se_connecter(navigateur, email, mot_de_passe):
     navigateur.get(f"{FRONTEND_URL}/login")
     navigateur.execute_script("localStorage.clear(); sessionStorage.clear();")
     navigateur.get(f"{FRONTEND_URL}/login")
+    _sans_loader(navigateur)
     champ = _attendre(
         navigateur, ec.element_to_be_clickable((By.CSS_SELECTOR, "input[type=email]"))
     )
@@ -79,7 +80,15 @@ def _se_connecter(navigateur, email, mot_de_passe):
     navigateur.find_element(By.CSS_SELECTOR, "button[type=submit]").click()
 
 
+def _sans_loader(navigateur):
+    """Attend la fin de l'écran de chargement (il couvre la page pendant ~1 s)."""
+    _attendre(
+        navigateur, ec.invisibility_of_element_located((By.CSS_SELECTOR, ".loader:not(.burst)"))
+    )
+
+
 def _bouton(navigateur, texte):
+    _sans_loader(navigateur)
     return _attendre(
         navigateur, ec.element_to_be_clickable((By.XPATH, f"//button[normalize-space()='{texte}']"))
     )
@@ -96,9 +105,11 @@ def test_mauvais_mot_de_passe_affiche_une_erreur(navigateur):
 def test_admin_cree_un_tuteur_qui_se_connecte(navigateur):
     _se_connecter(navigateur, ADMIN_EMAIL, ADMIN_MDP)
     _attendre(navigateur, ec.url_contains("/admin"))
-    _attendre(navigateur, ec.text_to_be_present_in_element((By.TAG_NAME, "h1"), "Back office"))
+    _attendre(navigateur, ec.text_to_be_present_in_element((By.TAG_NAME, "h1"), "Dashboard"))
 
+    # Navigation de gauche : Utilisateurs (back office)
     _bouton(navigateur, "Utilisateurs").click()
+    _attendre(navigateur, ec.url_contains("/admin/utilisateurs"))
     _bouton(navigateur, "Ajouter un compte").click()
     modal = _attendre(navigateur, ec.visibility_of_element_located((By.CSS_SELECTOR, ".modal")))
     email = f"tuteur.e2e.{os.getpid()}@aipm.test"
@@ -119,3 +130,13 @@ def test_admin_cree_un_tuteur_qui_se_connecte(navigateur):
     _attendre(navigateur, ec.text_to_be_present_in_element((By.TAG_NAME, "h1"), "Espace tuteur"))
     navigateur.get(f"{FRONTEND_URL}/admin")
     _attendre(navigateur, lambda d: d.current_url.rstrip("/") == FRONTEND_URL.rstrip("/"))
+
+
+@avec_compte
+def test_pages_ressources_accessibles(navigateur):
+    """Sources, glossaire et aide s'ouvrent (plus de 404 ni de lien mort)."""
+    _se_connecter(navigateur, ADMIN_EMAIL, ADMIN_MDP)
+    _attendre(navigateur, ec.url_contains("/admin"))
+    for chemin, titre in [("/sources", "Sources"), ("/glossaire", "Glossaire"), ("/aide", "Aide")]:
+        navigateur.get(f"{FRONTEND_URL}{chemin}")
+        _attendre(navigateur, ec.text_to_be_present_in_element((By.TAG_NAME, "h1"), titre))

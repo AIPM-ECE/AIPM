@@ -87,7 +87,9 @@ def repondre(
         "Règle ECE" if any(p.etiquette == "Règle ECE" for p in cites) else "Bonne pratique générale"
     )
     citations = [
-        Citation(numero=i, document=p.document, section=p.section, page=p.page)
+        Citation(
+            numero=i, document=p.document, section=p.section, page=p.page, extrait=p.texte[:400]
+        )
         for i, p in enumerate(cites, start=1)
     ]
     return Reponse(texte=texte, citations=citations, confiance=confiance, etiquette=etiquette)

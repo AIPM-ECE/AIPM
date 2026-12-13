@@ -1,4 +1,4 @@
-# Contrat d'API AIPM (v0.2)
+# Contrat d'API AIPM (v0.3)
 
 Ce contrat permet à chacun d'avancer sans attendre les autres : l'interface (Varèse) et l'intégration Moodle / Boostcamp (Omar) appellent ces routes, le back-end (Elfried) les respecte. Toute modification passe par une pull request qui met ce fichier à jour.
 
@@ -97,6 +97,29 @@ La connexion ECE ne crée jamais de compte : l'admin crée l'accès avec la mêm
 | Route | Rôle |
 |---|---|
 | `GET /tuteur/questions?refus=&avis_negatif=&limite=` | questions **anonymes** des équipes (projet, rôle, question, confiance, refus, avis négatifs et commentaires) |
+| `GET /tuteur/file?vue=refus\|avis\|traitees\|toutes&limite=` | file de travail : refus et avis négatifs **encore à traiter**, questions traitées, ou tout |
+| `GET /tuteur/questions/{id}` | détail : question, réponse donnée, citations (avec extrait), confiance, avis, traitement |
+| `POST /tuteur/questions/{id}/traiter` | `{"action": "repondu" \| "source_manquante" \| "hors_cadre" \| null, "note"}` ; `repondu` exige la note (réponse publiée dans l'aide, anonyme) ; `null` rouvre la question |
+
+## Tableaux de bord (`tuteur`, `admin`)
+
+`GET /tableau-de-bord` : chiffres **réels**, calculés à la demande ; l'interface les relit toutes les 10 s.
+Questions aujourd'hui / 7 jours / total, évolution par rapport à la semaine d'avant, taux de refus,
+confiance moyenne des réponses, satisfaction (part des 👍), refus et avis à traiter, série des 14 derniers
+jours, questions par heure aujourd'hui, par rôle, sources les plus citées, 8 dernières questions (anonymes).
+L'admin reçoit en plus : comptes par rôle, connectés sur 7 jours, projets, sources et passages indexés.
+
+## Sources et aide (tout compte connecté ; sans compte si `AUTH_OBLIGATOIRE=false`)
+
+| Route | Accès | Rôle |
+|---|---|---|
+| `GET /sources` | lecteur | `{"formats": [".docx", ".pdf", ".txt", ".xlsx"], "sources": [...]}` |
+| `GET /sources/{id}` | lecteur | la source et ses passages indexés (section, page, texte) |
+| `POST /admin/sources` | admin | multipart : `fichier`, `titre`, `etiquette`, `categorie`. Formats de l'ingestion uniquement, contenu vérifié (signature PDF/ZIP, texte UTF-8), 20 Mo au plus. Indexé tout de suite. **415** format refusé, **409** déjà indexé sous un autre titre, **422** aucun texte lisible |
+| `DELETE /admin/sources/{id}` | admin | retire la source et ses passages → **204** |
+| `GET /aide/reponses` | lecteur | réponses publiées par les tuteurs : `[{"id", "question", "reponse", "traite_le"}]` |
+
+Les citations de `/ask` contiennent aussi `extrait` (le passage cité, 400 caractères au plus), affiché dans le volet « Sources citées ».
 
 ## Routes prévues (à préciser ensemble)
 

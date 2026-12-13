@@ -68,6 +68,7 @@ def test_ask_repond_cite_et_enregistre(client):
         "document": "Syllabus PBP",
         "section": "Livrables",
         "page": 3,
+        "extrait": "Le Project Plan est rendu au jalon 2.",
     }
     projet_id, role, question, _ = client.memoire.messages[0]
     assert (projet_id, role, question) == (1, "chef_de_projet", "Date du rendu ?")
