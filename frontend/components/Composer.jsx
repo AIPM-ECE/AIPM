@@ -1,10 +1,11 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "@/lib/store";
+import { IconArrowUp, IconClip } from "@/components/Icons";
 import { ACCEPT, MAX_FILES, checkFile, fmtSize, isImage } from "@/lib/files";
 
 // Zone de saisie : texte + trombone (photo ou pièce jointe).
-export default function Composer({ placeholder, onSend, inputRef }) {
+export default function Composer({ placeholder, onSend, inputRef, hero = false }) {
   const { toast } = useApp();
   const [v, setV] = useState("");
   const [files, setFiles] = useState([]); // { id, file, url? }
@@ -37,7 +38,8 @@ export default function Composer({ placeholder, onSend, inputRef }) {
   };
 
   return (
-    <div className="composer">
+    <div className={"composer " + (hero ? "hero" : "")}>
+      <div className="box">
       {files.length > 0 && (
         <ul className="atts" aria-label="Pièces jointes">
           {files.map((x) => (
@@ -52,13 +54,14 @@ export default function Composer({ placeholder, onSend, inputRef }) {
       )}
       <form onSubmit={submit}>
         <button type="button" className="clip" aria-label="Joindre une photo ou un fichier" title="Joindre une photo ou un fichier"
-          onClick={() => pick.current?.click()}>📎</button>
+          onClick={() => pick.current?.click()}><IconClip size={19} /></button>
         <input ref={pick} type="file" hidden multiple accept={ACCEPT} onChange={(e) => add(e.target.files)} />
         <input ref={inputRef} type="text" maxLength={500} autoComplete="off" placeholder={placeholder}
           aria-label="Votre question" value={v} onChange={(e) => setV(e.target.value)} />
-        <button type="submit">Envoyer</button>
+        <button type="submit" className="send" aria-label="Envoyer" title="Envoyer" disabled={!v.trim() && files.length === 0}><IconArrowUp size={18} /></button>
       </form>
-      {files.length > 0 && <p className="hint">Ne joignez pas de données personnelles (noms, adresses, numéros).</p>}
+      </div>
+      <p className="hint">{files.length > 0 ? "Ne joignez pas de données personnelles (noms, adresses, numéros)." : "AIPM cite ses sources et refuse quand il n'en trouve pas."}</p>
     </div>
   );
 }

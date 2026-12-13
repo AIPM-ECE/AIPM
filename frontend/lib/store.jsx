@@ -2,6 +2,8 @@
 // État global (contexte React). Persistance dans localStorage pour le prototype.
 // Aucun mot de passe ni donnée sensible n'est stocké.
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { API_BASE } from "./config";
+import { getToken, setToken, tokenExpired } from "./session";
 
 const KEY = "aipm.session.v2";
 const Ctx = createContext(null);
@@ -12,7 +14,11 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 function load() {
   try {
     const d = JSON.parse(localStorage.getItem(KEY) || "{}");
-    return { user: d.user || null, convs: d.convs || [], feedback: d.feedback || [] };
+    // Avec l'API, une session sans jeton valide n'est plus une session
+    const t = getToken();
+    const valid = !API_BASE || (t && !tokenExpired(t));
+    if (!valid) setToken(null);
+    return { user: valid ? d.user || null : null, convs: d.convs || [], feedback: d.feedback || [] };
   } catch {
     return { user: null, convs: [], feedback: [] };
   }
@@ -39,9 +45,17 @@ export function AppProvider({ children }) {
     timer.current = setTimeout(() => setToastMsg(""), 2600);
   }, []);
 
-  // role : membre | chef_de_projet | tuteur | admin (viendra d'Entra ID ou LTI ; "membre" par défaut)
-  const login = (name, kind, role = "membre") => setData((d) => ({ ...d, user: { name, kind, role } }));
-  const logout = () => { setMenuOpen(false); setData((d) => ({ ...d, user: null })); };
+  // user : { id?, name, email?, role }   role = membre | chef_de_projet | tuteur | admin
+  // token : jeton JWT renvoyé par POST /auth/login (absent en mode démo)
+  const login = (user, token = null) => { setToken(token); setData((d) => ({ ...d, user })); };
+  const logout = useCallback(() => { setToken(null); setMenuOpen(false); setData((d) => ({ ...d, user: null })); }, []);
+
+  // Jeton expiré ou compte désactivé (401 de l'API) : retour à la connexion
+  useEffect(() => {
+    const onExpire = () => { logout(); toast("Votre session a expiré : reconnectez-vous."); };
+    window.addEventListener("aipm:expire", onExpire);
+    return () => window.removeEventListener("aipm:expire", onExpire);
+  }, [logout, toast]);
 
   const createConv = (usageKey, firstQuestion) => {
     const title = firstQuestion.length > 38 ? firstQuestion.slice(0, 38) + "…" : firstQuestion;
@@ -57,13 +71,21 @@ export function AppProvider({ children }) {
   const addMessage = (id, msg) =>
     setData((d) => ({
       ...d,
-      convs: d.convs.map((c) => (c.id === id ? { ...c, ts: Date.now(), messages: [...c.messages, msg] } : c)),
+      convs: d.convs.map((c) => (c.id === id ? { ...c, ts: Date.now(), messages: [...c.messages, { ts: Date.now(), ...msg }] } : c)),
     }));
-  const setMessageFb = (id, i, fb) =>
+  // fbComment : le commentaire anonyme d'un 👎 (gardé pour l'espace tuteur en mode démo)
+  const setMessageFb = (id, i, fb, fbComment = "") =>
     setData((d) => ({
       ...d,
       convs: d.convs.map((c) =>
-        c.id === id ? { ...c, messages: c.messages.map((m, k) => (k === i ? { ...m, fb } : m)) } : c
+        c.id === id ? { ...c, messages: c.messages.map((m, k) => (k === i ? { ...m, fb, fbComment } : m)) } : c
+      ),
+    }));
+  const replaceMessage = (id, i, msg) =>
+    setData((d) => ({
+      ...d,
+      convs: d.convs.map((c) =>
+        c.id === id ? { ...c, messages: c.messages.map((m, k) => (k === i ? { ts: Date.now(), ...msg } : m)) } : c
       ),
     }));
   // Avis anonyme : ni nom ni e-mail.
@@ -72,7 +94,7 @@ export function AppProvider({ children }) {
   const value = {
     ready, user: data.user, convs: data.convs, feedback: data.feedback,
     menuOpen, setMenuOpen, usage, setUsage, pendingId, setPendingId, toast, toastMsg,
-    login, logout, createConv, deleteConv, renameConv, addMessage, setMessageFb, addFeedback,
+    login, logout, createConv, deleteConv, renameConv, addMessage, replaceMessage, setMessageFb, addFeedback,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

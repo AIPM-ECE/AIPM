@@ -8,6 +8,8 @@
 # Données et sources de cours (droit d'auteur) : sur le VPS, pas dans Git
 data/
 sources/
+# sauf la page « Sources » de l'interface (du code, aucun document)
+!frontend/app/sources/
 *.sqlite
 *.db
 

@@ -74,6 +74,9 @@ externe (api.llm.cleInterne vide) ; le modèle local n'en vérifie aucune. */}}
   (dict "n" "DATABASE_URL" "p" "db" "k" "password" "url" true "avant" "postgresql+psycopg://aipm:" "apres" "@aipm-db:5432/aipm")
   (dict "n" "MINIO_ACCESS_KEY" "p" "objets" "k" "root_user")
   (dict "n" "MINIO_SECRET_KEY" "p" "objets" "k" "root_password")
+  (dict "n" "JWT_SECRET" "p" "jwt" "k" "secret")
+  (dict "n" "ADMIN_EMAIL" "p" "admin" "k" "email")
+  (dict "n" "ADMIN_MOT_DE_PASSE" "p" "admin" "k" "password")
   (dict "n" "ENTRA_TENANT_ID" "p" "entra" "k" "tenant_id")
   (dict "n" "ENTRA_CLIENT_ID" "p" "entra" "k" "client_id")
   (dict "n" "ENTRA_CLIENT_SECRET" "p" "entra" "k" "client_secret") }}

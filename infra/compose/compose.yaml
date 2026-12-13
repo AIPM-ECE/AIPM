@@ -57,6 +57,9 @@ services:
         printf '%s' "$$S3_USER" > api/MINIO_ACCESS_KEY
         printf '%s' "$$S3_PWD"  > api/MINIO_SECRET_KEY
         printf '%s' "$${LLM_API_KEY_LOCAL:-ci-factice-$$(alea 16)}" > api/LLM_API_KEY
+        printf '%s' "$$(alea 64)" > api/JWT_SECRET
+        # Premier admin jetable : l'API le crée au démarrage, les tests E2E s'en servent
+        printf 'admin.ci@aipm.test' > api/ADMIN_EMAIL; printf '%s' "$$(alea 32)" > api/ADMIN_MOT_DE_PASSE
         printf 'ci' > api/ENTRA_TENANT_ID; printf 'ci' > api/ENTRA_CLIENT_ID; printf '%s' "$$(alea 24)" > api/ENTRA_CLIENT_SECRET
         chmod 0444 */*
         echo "secrets de test générés"

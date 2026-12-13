@@ -1,10 +1,11 @@
 "use client";
 import { useEffect, useState } from "react";
 import { THEME_KEY, applyMode, readMode, resolveTheme } from "@/lib/theme";
+import { IconMoon, IconSun } from "@/components/Icons";
 
-// Interrupteur Clair / Sombre. Sans choix enregistré, l'interface suit le système.
-// variant="side" : ligne du menu ; variant="corner" : bouton flottant (page de connexion).
-export default function ThemeToggle({ variant = "side" }) {
+// Interrupteur jour / nuit (soleil · lune). Sans choix enregistré, l'interface suit le système.
+// variant="bar" : barre du haut ; variant="corner" : coin de la page de connexion.
+export default function ThemeToggle({ variant = "bar" }) {
   const [mode, setMode] = useState("auto"); // "auto" | "light" | "dark"
   const [dark, setDark] = useState(false);
 
@@ -22,18 +23,22 @@ export default function ThemeToggle({ variant = "side" }) {
 
   const set = (toDark) => {
     const n = toDark ? "dark" : "light";
+    const run = () => { document.documentElement.dataset.theme = n; };
+    // Fondu doux entre les deux modes quand le navigateur le permet.
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (document.startViewTransition && !calm) document.startViewTransition(run);
+    else run();
     setMode(n);
-    setDark(toDark); // affichage immédiat de l'interrupteur
+    setDark(toDark);
     try { localStorage.setItem(THEME_KEY, n); } catch { /* stockage indisponible */ }
   };
 
   return (
-    <div className={"theme-row " + (variant === "corner" ? "theme-corner" : "")}>
-      <button type="button" className={"tl " + (!dark ? "on" : "")} onClick={() => set(false)}>☀️ Clair</button>
-      <button type="button" role="switch" aria-checked={dark} aria-label="Mode sombre" className="switch" onClick={() => set(!dark)}>
-        <span className="knob" />
-      </button>
-      <button type="button" className={"tl " + (dark ? "on" : "")} onClick={() => set(true)}>🌙 Sombre</button>
-    </div>
+    <button type="button" role="switch" aria-checked={dark}
+      aria-label="Mode nuit" title={dark ? "Passer en mode jour" : "Passer en mode nuit"}
+      className={"daynight " + (variant === "corner" ? "corner" : "")} onClick={() => set(!dark)}>
+      <span className={"opt " + (dark ? "" : "on")}><IconSun size={15} /></span>
+      <span className={"opt " + (dark ? "on" : "")}><IconMoon size={15} /></span>
+    </button>
   );
 }
