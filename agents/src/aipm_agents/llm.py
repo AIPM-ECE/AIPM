@@ -24,12 +24,18 @@ class ClientCompatibleOpenAI:
         if (
             self._client is None
         ):  # créé au premier appel : pas d'erreur si la clé manque au démarrage
+            # Pas de nouvel essai automatique : le serveur traite une question à la fois,
+            # relancer une question trop lente le bloquerait deux fois de plus.
             self._client = OpenAI(
-                base_url=self.reglages.llm_base_url, api_key=self.reglages.llm_api_key
+                base_url=self.reglages.llm_base_url,
+                api_key=self.reglages.llm_api_key,
+                timeout=self.reglages.llm_timeout_s,
+                max_retries=0,
             )
         reponse = self._client.chat.completions.create(
             model=self.reglages.llm_model,
             temperature=self.reglages.llm_temperature,
+            max_tokens=self.reglages.llm_max_tokens,
             messages=[
                 {"role": "system", "content": systeme},
                 {"role": "user", "content": utilisateur},
