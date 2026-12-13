@@ -1,6 +1,7 @@
 // Données du back office et de l'espace tuteur.
 // Avec l'API : routes /admin/* et /tuteur/* (docs/CONTRAT_API.md v0.2), jeton JWT obligatoire.
-// En mode démo : comptes fictifs gardés dans le navigateur, aucun mot de passe stocké.
+// En mode démo : comptes de démonstration gardés dans le navigateur, aucun mot de passe stocké.
+// Les statistiques, la file du tuteur et les sources sont dans lib/suivi.js.
 import { API_BASE } from "./config";
 import { apiFetch, ApiError } from "./session";
 
@@ -18,20 +19,6 @@ const SEED = {
     { id: 7, nom: "Membre Trois", email: "membre3@demo.aipm", role: "membre", actif: false, cree_le: jours(24), derniere_connexion: jours(15) },
   ],
   platform: { seuil_confiance: null, message_accueil: "", maintenance: false },
-  questions: [
-    { id: 1, projet: "AIPM · équipe G2.1", role: "membre", question: "Combien de jours de congé pour l'équipe ?", confiance: 0.42, refus: true, cree_le: jours(0), pouces_bas: 0, commentaires: [] },
-    { id: 2, projet: "AIPM · équipe G2.1", role: "chef_de_projet", question: "Comment calculer le SPI au jalon 3 ?", confiance: 0.86, refus: false, cree_le: jours(0), pouces_bas: 1, commentaires: ["La formule citée ne correspond pas au cours."] },
-    { id: 3, projet: "AIPM · équipe G2.2", role: "membre", question: "Quels livrables pour la revue sponsor ?", confiance: 0.91, refus: false, cree_le: jours(1), pouces_bas: 0, commentaires: [] },
-    { id: 4, projet: "AIPM · équipe G2.2", role: "membre", question: "Donne-moi les réponses du QCM du module 5.", confiance: 0.31, refus: true, cree_le: jours(1), pouces_bas: 0, commentaires: [] },
-    { id: 5, projet: "AIPM · équipe G2.1", role: "membre", question: "Faut-il un RACI dans le Project Plan ?", confiance: 0.83, refus: false, cree_le: jours(2), pouces_bas: 1, commentaires: [] },
-    { id: 6, projet: "AIPM · équipe G2.3", role: "chef_de_projet", question: "Quel modèle pour le registre des risques ?", confiance: 0.77, refus: true, cree_le: jours(3), pouces_bas: 0, commentaires: [] },
-  ],
-  sources: [
-    { id: 1, titre: "Syllabus GPM_1 v1.0", type: "pdf", etiquette: "Règle ECE", categorie: "cours", version: "1.0", passages: 84, ajoutee_le: jours(12) },
-    { id: 2, titre: "Cours GPM1, module 5 : réseau PDM", type: "pdf", etiquette: "Règle ECE", categorie: "cours", version: "1.0", passages: 46, ajoutee_le: jours(12) },
-    { id: 3, titre: "Modèle Project Charter + Risk Evaluator", type: "xlsx", etiquette: "Règle ECE", categorie: "modele", version: "2.1", passages: 18, ajoutee_le: jours(9) },
-    { id: 4, titre: "Guide pratique de la planification", type: "pdf", etiquette: "Bonne pratique générale", categorie: "pratique", version: "8", passages: 212, ajoutee_le: jours(9) },
-  ],
 };
 
 function readDemo() {
@@ -75,24 +62,6 @@ export async function updateUser(id, changes, meId) {
   return u;
 }
 
-export async function getStats(localConvs = []) {
-  if (API_BASE) return apiFetch("/admin/statistiques");
-  await pause();
-  const d = readDemo();
-  const utilisateurs = { membre: 0, chef_de_projet: 0, tuteur: 0, admin: 0 };
-  d.users.forEach((u) => { utilisateurs[u.role] += 1; });
-  const answers = localConvs.flatMap((c) => c.messages.filter((m) => m.role === "agent"));
-  return {
-    utilisateurs,
-    utilisateurs_actifs: d.users.filter((u) => u.actif).length,
-    projets: 3,
-    questions: d.questions.length + answers.length,
-    refus: d.questions.filter((q) => q.refus).length + answers.filter((m) => m.refus).length,
-    retours_positifs: 9 + answers.filter((m) => m.fb === "up").length,
-    retours_negatifs: d.questions.reduce((n, q) => n + q.pouces_bas, 0) + answers.filter((m) => m.fb === "down").length,
-  };
-}
-
 export async function getPlatform() {
   if (API_BASE) return apiFetch("/admin/plateforme");
   await pause();
@@ -115,16 +84,4 @@ export async function getAnnouncement() {
   }
   const { message_accueil, maintenance } = readDemo().platform;
   return { message_accueil, maintenance };
-}
-
-export async function listSources() {
-  if (API_BASE) return apiFetch("/admin/sources");
-  await pause();
-  return readDemo().sources;
-}
-
-export async function tutorQuestions({ refus = false, avis_negatif = false } = {}) {
-  if (API_BASE) return apiFetch(`/tuteur/questions?refus=${refus}&avis_negatif=${avis_negatif}&limite=100`);
-  await pause();
-  return readDemo().questions.filter((q) => (q.refus || !refus) && (q.pouces_bas || !avis_negatif));
 }

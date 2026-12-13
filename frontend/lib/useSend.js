@@ -18,15 +18,35 @@ export function useSend() {
     addMessage(convId, { role: "user", text, attachments: files.map(meta) });
     router.push("/c?id=" + convId);
     setPendingId(convId);
+    const debut = performance.now();
     try {
       const pieces = await Promise.all(files.map(toPayload));
       const r = await askAgent(text || "Peux-tu analyser les pièces jointes ?", user.role || "membre", pieces);
-      addMessage(convId, { role: "agent", ...r });
+      addMessage(convId, { role: "agent", ...r, duree: (performance.now() - debut) / 1000 });
     } catch {
       addMessage(convId, { role: "agent", refus: true, texte: "" });
       toast("L'agent n'est pas joignable pour le moment.");
     }
     setPendingId(null);
     setUsage(null);
+  };
+}
+
+// Régénère la réponse n° i d'une conversation en reposant la question qui la précède.
+export function useRegenerate() {
+  const { user, convs, pendingId, setPendingId, replaceMessage, toast } = useApp();
+  return async (convId, i) => {
+    const c = convs.find((x) => x.id === convId);
+    const q = c?.messages[i - 1];
+    if (!q || pendingId) return;
+    setPendingId(convId);
+    const debut = performance.now();
+    try {
+      const r = await askAgent(q.text || "Peux-tu analyser les pièces jointes ?", user.role || "membre", []);
+      replaceMessage(convId, i, { role: "agent", ...r, duree: (performance.now() - debut) / 1000 });
+    } catch {
+      toast("L'agent n'est pas joignable pour le moment.");
+    }
+    setPendingId(null);
   };
 }
