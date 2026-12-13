@@ -5,13 +5,16 @@ description = "API FastAPI d'AIPM"
 requires-python = ">=3.12"
 dependencies = [
     "aipm-agents",
+    "aipm-ingestion",
     "fastapi>=0.115",
     "pyjwt[crypto]>=2.10",
+    "python-multipart>=0.0.20",
     "uvicorn>=0.30",
 ]
 
 [tool.uv.sources]
 aipm-agents = { workspace = true }
+aipm-ingestion = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]

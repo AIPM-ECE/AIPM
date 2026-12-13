@@ -95,6 +95,7 @@ class Message(Base):
     seulement le rôle de la personne (décision RGPD du 09/12)."""
 
     __tablename__ = "messages"
+    __table_args__ = (Index("ix_messages_cree_le", "cree_le"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     projet_id: Mapped[int] = mapped_column(ForeignKey("projets.id", ondelete="CASCADE"))
@@ -105,6 +106,10 @@ class Message(Base):
     confiance: Mapped[float]
     refus: Mapped[bool] = mapped_column(default=False)
     cree_le: Mapped[datetime] = mapped_column(server_default=func.now())
+    # Traitement par un tuteur (refus ou avis négatif) : réponse publiée, source à ajouter…
+    traite_le: Mapped[datetime | None]
+    action_tuteur: Mapped[str | None] = mapped_column(String(30))
+    note_tuteur: Mapped[str | None] = mapped_column(Text)
 
     projet: Mapped[Projet] = relationship(back_populates="messages")
     retours: Mapped[list["Retour"]] = relationship(back_populates="message")

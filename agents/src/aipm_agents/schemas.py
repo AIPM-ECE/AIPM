@@ -26,6 +26,7 @@ class Citation(BaseModel):
     document: str
     section: str
     page: int | None = None
+    extrait: str = ""  # le passage cité, pour l'afficher à côté de la réponse
 
 
 class Reponse(BaseModel):
