@@ -7,7 +7,7 @@ dependencies = [
     "aipm-agents",
     "aipm-ingestion",
     "fastapi>=0.115",
-    "pyjwt[crypto]>=2.10",
+    "pyjwt[crypto]>=2.15.1",
     "python-multipart>=0.0.20",
     "uvicorn>=0.30",
 ]
