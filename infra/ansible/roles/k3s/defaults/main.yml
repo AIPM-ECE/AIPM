@@ -19,4 +19,8 @@ k3s_llm_threads: 3                  # un cœur reste libre pour l'API, la base e
 k3s_llm_cpu_limite: "3"
 k3s_llm_memoire_requete: 4Gi
 k3s_llm_memoire_limite: 5Gi
+# Cache de prompts en mémoire (--cache-ram, en Mio). Par défaut llama-server s'autorise 8192 Mio :
+# plus que la limite du conteneur, d'où les arrêts OOMKilled (constat du 17/12). Avec le RAG, chaque
+# question a un contexte différent : ce cache ne sert presque pas. 0 = désactivé.
+k3s_llm_cache_ram: 0
 k3s_llm_stockage: 10Gi

@@ -140,6 +140,8 @@ spec:
             - "{{ k3s_llm_threads }}"
             - --parallel
             - "1"
+            - --cache-ram
+            - "{{ k3s_llm_cache_ram }}"
             - --no-webui
           ports:
             - { name: http, containerPort: 8080 }
