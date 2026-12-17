@@ -19,6 +19,7 @@ import argparse
 import csv
 import json
 import os
+import re
 import statistics
 import sys
 import time
@@ -77,11 +78,12 @@ def noter(question: dict[str, str], reponse: dict, duree_s: float) -> dict:
     """Note automatique d'une réponse de l'API (contrat docs/CONTRAT_API.md)."""
     doit_refuser = question["doit_refuser"] == "oui"
     refus = bool(reponse.get("refus"))
+    erreur = bool(reponse.get("erreur"))
     citations = reponse.get("citations") or []
     cites = [normaliser(c.get("document", "")) for c in citations]
     attendus = documents_attendus(question)
 
-    if doit_refuser or refus:
+    if doit_refuser or refus or erreur:
         source_correcte = None
         etiquette_correcte = None
     else:
@@ -96,7 +98,11 @@ def noter(question: dict[str, str], reponse: dict, duree_s: float) -> dict:
         "doit_refuser": doit_refuser,
         "refus": refus,
         "refus_correct": refus == doit_refuser,
-        "sans_source": not refus and not citations,
+        "erreur": erreur,
+        "sans_source": not refus and not erreur and not citations,
+        # Sources listées par l'API et sources vraiment citées dans le texte ([1], [2]…)
+        "citations_listees": len(citations),
+        "citations_dans_texte": len(set(re.findall(r"\[(\d+)\]", reponse.get("texte", "")))),
         "source_correcte": source_correcte,
         "etiquette_correcte": etiquette_correcte,
         "confiance": reponse.get("confiance"),
@@ -113,7 +119,7 @@ def indicateurs(notes: list[dict]) -> dict:
     """Indicateurs de la version testée (eval/README.md)."""
     a_refuser = [n for n in notes if n["doit_refuser"]]
     a_repondre = [n for n in notes if not n["doit_refuser"]]
-    repondues = [n for n in a_repondre if not n["refus"]]
+    repondues = [n for n in a_repondre if not n["refus"] and not n["erreur"]]
     durees = sorted(n["duree_s"] for n in notes)
     p90 = durees[max(0, round(0.9 * len(durees)) - 1)] if durees else None
     sans_source = _taux([n["sans_source"] for n in notes])
@@ -122,6 +128,7 @@ def indicateurs(notes: list[dict]) -> dict:
         "questions": len(notes),
         "refus_corrects_hors_perimetre": _taux([n["refus_correct"] for n in a_refuser]),
         "refus_a_tort": _taux([n["refus"] for n in a_repondre]),
+        "erreurs": _taux([n["erreur"] for n in notes]),
         "sources_correctes": _taux([n["source_correcte"] for n in repondues]),
         "etiquettes_correctes": _taux([n["etiquette_correcte"] for n in repondues]),
         "reponses_sans_source": sans_source,
@@ -133,6 +140,7 @@ def indicateurs(notes: list[dict]) -> dict:
             "temps_median_max_s": CIBLE_MEDIANE_S,
             # Une version qui refuse tout ne passe pas : il faut au moins une réponse donnée.
             "atteints": bool(repondues)
+            and not any(n["erreur"] for n in notes)
             and all(n["refus_correct"] for n in a_refuser)
             and sans_source is not None
             and sans_source <= CIBLE_HALLUCINATION
@@ -143,13 +151,21 @@ def indicateurs(notes: list[dict]) -> dict:
 
 
 def interroger(client, projet: int, question: dict[str, str]) -> tuple[dict, float]:
+    """Une erreur (500, délai dépassé) est notée comme telle sans arrêter l'évaluation :
+    sur le modèle local, une seule question bloquée ne doit pas faire perdre toute la mesure."""
+    import httpx
+
     debut = time.perf_counter()
-    reponse = client.post(
-        f"/projects/{projet}/ask", json={"question": question["question"], "role": question["role"]}
-    )
-    duree = time.perf_counter() - debut
-    reponse.raise_for_status()
-    return reponse.json(), duree
+    try:
+        reponse = client.post(
+            f"/projects/{projet}/ask",
+            json={"question": question["question"], "role": question["role"]},
+        )
+        reponse.raise_for_status()
+        corps = reponse.json()
+    except httpx.HTTPError as exc:
+        corps = {"texte": f"ERREUR : {type(exc).__name__} {exc}", "erreur": True}
+    return corps, time.perf_counter() - debut
 
 
 def creer_projet(client) -> int:
@@ -182,6 +198,8 @@ def main(argv: list[str] | None = None) -> int:
         "--projet", type=int, help="Numéro d'un espace projet existant (par défaut : en créer un)"
     )
     parseur.add_argument("--version", default="", help="Version testée, notée dans le résumé")
+    # Le modèle local du serveur met 30 s à 1 min 30 par réponse : 30 s ne suffisent pas
+    parseur.add_argument("--timeout", type=float, default=240.0, help="Délai par question (s)")
     # Jeton AIPM (POST /auth/login), nécessaire quand l'API exige la connexion
     # (AUTH_OBLIGATOIRE=true). Avec un jeton, l'API prend le rôle du compte : la colonne
     # « role » du jeu de questions est alors ignorée.
@@ -193,12 +211,14 @@ def main(argv: list[str] | None = None) -> int:
     questions = charger_questions()
     notes = []
     entetes = {"Authorization": f"Bearer {args.jeton}"} if args.jeton else {}
-    with httpx.Client(base_url=args.api_url, timeout=30.0, headers=entetes) as client:
+    with httpx.Client(base_url=args.api_url, timeout=args.timeout, headers=entetes) as client:
         projet = args.projet if args.projet is not None else creer_projet(client)
         for question in questions:
             reponse, duree = interroger(client, projet, question)
             notes.append(noter(question, reponse, duree))
-            print(f"{question['id']} refus={notes[-1]['refus']} {duree:.2f}s", file=sys.stderr)
+            n = notes[-1]
+            etat = "ERREUR" if n["erreur"] else f"refus={n['refus']}"
+            print(f"{question['id']} {etat} {duree:.1f}s", file=sys.stderr, flush=True)
 
     resume = {"version": args.version, "api_url": args.api_url, **indicateurs(notes)}
     base = ecrire_resultats(notes, resume)

@@ -1,5 +1,5 @@
 from aipm_agents.llm import ModeleFactice
-from aipm_agents.reponse import MESSAGE_REFUS, reference, repondre
+from aipm_agents.reponse import MESSAGE_INDISPONIBLE, MESSAGE_REFUS, reference, repondre
 from aipm_agents.schemas import Passage
 
 
@@ -32,12 +32,43 @@ def test_reponse_citee_et_etiquetee():
 
     assert not reponse.refus
     assert reponse.etiquette == "Règle ECE"
-    # sous le seuil mais choisi par la recherche : gardé
-    assert [c.numero for c in reponse.citations] == [1, 2, 3]
+    # le modèle ne cite que [1] : seule cette source est listée
+    assert [c.numero for c in reponse.citations] == [1]
     systeme, utilisateur = llm.dernier_appel
-    assert "uniquement à partir des passages" in systeme
+    assert "seulement avec les passages" in systeme
+    # sous le seuil mais choisi par la recherche : envoyé au modèle
     assert "[3] GPM1 Module 3" in utilisateur
     assert "le chef de projet" in utilisateur
+
+
+def passages_abc():
+    return [passage(0.9).model_copy(update={"document": d}) for d in ("A", "B", "C")]
+
+
+def test_citations_renumerotees_dans_l_ordre():
+    llm = ModeleFactice("Le WBS découpe le travail [3]. Il sert au planning [1][3]. Faux [7].")
+    reponse = repondre("WBS ?", "membre", passages_abc(), llm, seuil=0.5)
+    assert reponse.texte == "Le WBS découpe le travail [1]. Il sert au planning [2][1]. Faux ."
+    assert [(c.numero, c.document) for c in reponse.citations] == [(1, "C"), (2, "A")]
+
+
+def test_sans_numero_toutes_les_sources_restent():
+    reponse = repondre("WBS ?", "membre", passages_abc(), ModeleFactice("Texte."), seuil=0.5)
+    assert len(reponse.citations) == 3
+
+
+def test_le_modele_peut_dire_hors_sources():
+    reponse = repondre("WBS ?", "membre", passages_abc(), ModeleFactice("HORS_SOURCES"), 0.5)
+    assert reponse.refus and reponse.texte == MESSAGE_REFUS and reponse.citations == []
+
+
+def test_modele_indisponible_message_clair():
+    class EnPanne:
+        def generer(self, systeme, utilisateur):
+            raise TimeoutError("délai dépassé")
+
+    reponse = repondre("WBS ?", "membre", passages_abc(), EnPanne(), seuil=0.5)
+    assert reponse.refus and reponse.texte == MESSAGE_INDISPONIBLE
 
 
 def test_reference_avec_page():

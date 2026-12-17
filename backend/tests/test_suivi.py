@@ -1,5 +1,6 @@
 """Tableaux de bord, traitement des questions par le tuteur, sources."""
 
+from dataclasses import replace
 from datetime import datetime, timedelta
 
 import pytest
@@ -64,10 +65,8 @@ def test_tableau_vide_sans_division_par_zero():
 
 
 def test_tableau_selon_le_role(client):  # noqa: F811
-    # La route compte « aujourd'hui » selon l'horloge réelle : la question doit dater de maintenant.
-    question = ligne(1)
-    question.cree_le = datetime.now()
-    client.comptes.lignes = [question]
+    # Le faux dépôt compte « aujourd'hui » avec l'heure réelle : la question doit dater de maintenant.
+    client.comptes.lignes = [replace(ligne(1), cree_le=datetime.now())]
     t = client.get("/tableau-de-bord", headers=entete(client, "admin")).json()
     assert t["questions_aujourdhui"] == 1 and t["comptes"]["admin"] == 1
     t = client.get("/tableau-de-bord", headers=entete(client, "tuteur")).json()

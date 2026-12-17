@@ -1,0 +1,19 @@
+{
+  "version": "staging 13/12 avant corrections",
+  "api_url": "https://staging.aipm.dajbinaries.tech/api",
+  "questions": 60,
+  "refus_corrects_hors_perimetre": 0.3,
+  "refus_a_tort": 0.06,
+  "erreurs": 0.067,
+  "sources_correctes": 0.0,
+  "etiquettes_correctes": 0.302,
+  "reponses_sans_source": 0.0,
+  "temps_median_s": 30.828,
+  "temps_p90_s": 120.423,
+  "objectifs": {
+    "refus_hors_perimetre_min": 1.0,
+    "reponses_sans_source_max": 0.05,
+    "temps_median_max_s": 4.0,
+    "atteints": false
+  }
+}

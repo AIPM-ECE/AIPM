@@ -27,6 +27,7 @@ from aipm_backend.auth import (
 )
 from aipm_backend.comptes import CompteVu
 from aipm_backend.depot import Depot, DepotSQL, ProjetVu
+from aipm_backend.routes_projet import mon_projet
 from aipm_backend.routes_suivi import suivi
 from aipm_backend.securite import reglages_auth
 
@@ -110,6 +111,7 @@ app.include_router(admin)
 app.include_router(tuteur)
 app.include_router(public)
 app.include_router(suivi)
+app.include_router(mon_projet)
 
 
 @app.get("/health")
@@ -147,7 +149,7 @@ def demander(
     # Connecté : le rôle vient du jeton, jamais du corps (on ne peut pas se dire admin)
     role = compte.role if compte else corps.role
     seuil = plateforme.seuil_confiance or reglages().seuil_confiance
-    passages = rag.chercher(corps.question, str(projet_id), role)
+    passages = rag.chercher(corps.question, str(projet_id), role, k=reglages().k_passages)
     reponse = repondre(corps.question, role, passages, llm, seuil)
     message_id = base.enregistrer(projet_id, role, corps.question, reponse)
     return ReponseEnregistree(**reponse.model_dump(), message_id=message_id)

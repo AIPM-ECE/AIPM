@@ -93,3 +93,17 @@ def test_une_version_qui_refuse_tout_n_atteint_pas_les_objectifs():
 def test_objectifs_atteints():
     notes = [noter(QUESTION, reponse(), 1.0), noter(HORS, reponse(refus=True), 0.5)]
     assert indicateurs(notes)["objectifs"]["atteints"] is True
+
+
+def test_erreur_notee_sans_compter_comme_sans_source():
+    note = noter(QUESTION, {"texte": "ERREUR : HTTPStatusError", "erreur": True}, 7.0)
+    assert note["erreur"] and not note["sans_source"] and note["source_correcte"] is None
+    resume = indicateurs([note, noter(HORS, reponse(refus=True), 0.5)])
+    assert resume["erreurs"] == 0.5 and resume["objectifs"]["atteints"] is False
+
+
+def test_citations_vraiment_utilisees():
+    r = reponse() | {"texte": "Le SPI vaut EV / PV [1]. Voir aussi [1]."}
+    r["citations"] = r["citations"] * 3
+    note = noter(QUESTION, r, 1.0)
+    assert (note["citations_listees"], note["citations_dans_texte"]) == (3, 1)
