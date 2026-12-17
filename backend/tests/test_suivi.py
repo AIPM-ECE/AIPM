@@ -64,7 +64,10 @@ def test_tableau_vide_sans_division_par_zero():
 
 
 def test_tableau_selon_le_role(client):  # noqa: F811
-    client.comptes.lignes = [ligne(1, jours=0)]
+    # La route compte « aujourd'hui » selon l'horloge réelle : la question doit dater de maintenant.
+    question = ligne(1)
+    question.cree_le = datetime.now()
+    client.comptes.lignes = [question]
     t = client.get("/tableau-de-bord", headers=entete(client, "admin")).json()
     assert t["questions_aujourdhui"] == 1 and t["comptes"]["admin"] == 1
     t = client.get("/tableau-de-bord", headers=entete(client, "tuteur")).json()
