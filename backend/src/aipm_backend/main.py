@@ -27,6 +27,7 @@ from aipm_backend.auth import (
 )
 from aipm_backend.comptes import CompteVu
 from aipm_backend.depot import Depot, DepotSQL, ProjetVu
+from aipm_backend.routes_projet import mon_projet
 from aipm_backend.routes_suivi import suivi
 from aipm_backend.securite import reglages_auth
 
@@ -110,6 +111,7 @@ app.include_router(admin)
 app.include_router(tuteur)
 app.include_router(public)
 app.include_router(suivi)
+app.include_router(mon_projet)
 
 
 @app.get("/health")
