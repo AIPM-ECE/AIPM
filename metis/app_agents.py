@@ -156,14 +156,6 @@ _AGENTS_CLAIR = {
     "Juriste": "#7155bd",
     "Équipe Mêtis": "#667085",
 }
-_AGENTS_CREME = {
-    "Chef de projet": "#46609f",
-    "Ingénieur technique": "#2f7684",
-    "Marketing": "#a8546c",
-    "Comptable": "#4d7a4f",
-    "Juriste": "#775ca0",
-    "Équipe Mêtis": "#7a6f62",
-}
 
 
 def _theme(
@@ -236,7 +228,6 @@ def _theme(
 
 
 _OMBRE_SOMBRE = "0 1px 0 rgba(255,255,255,.025) inset, 0 6px 18px rgba(0,0,0,.22)"
-_OMBRE_CLAIRE = "0 1px 2px rgba(16,24,40,.05), 0 6px 18px rgba(16,24,40,.07)"
 THEMES = {
     "Sombre": _theme(
         "Ardoise et bleu brume",
@@ -284,141 +275,22 @@ THEMES = {
         survol="#eef0f7",
         ombre="0 1px 2px rgba(38,39,43,.04), 0 3px 10px rgba(38,39,43,.05)",
     ),
-    "Crème": _theme(
-        "Lin et terre cuite douce",
-        "logo_creme.svg",
-        _AGENTS_CREME,
-        "light",
-        fond="#f7f1e6",
-        carte="#fcf8f1",
-        barre="#f0e8da",
-        texte="#3a2e24",
-        accent="#b0634a",
-        accent2="#c4955a",
-        bord="#e3d7c4",
-        muted="#85735f",
-        texte2="#64523f",
-        sur_accent="#fffaf3",
-        halo1="rgba(176,99,74,.06)",
-        halo2="rgba(196,149,90,.07)",
-        ok="#4d7a4f",
-        led="#d9ccb7",
-        eteint="#a8977f",
-        survol="#f5e9dc",
-        ombre="0 1px 2px rgba(60,40,20,.05), 0 4px 14px rgba(60,40,20,.06)",
-    ),
-    "Océan": _theme(
-        "Lagon de nuit, turquoise doux",
-        "logo_ocean.svg",
-        _AGENTS_SOMBRE,
-        "dark",
-        fond="#0f1c22",
-        carte="#15262d",
-        barre="#122127",
-        texte="#dfecee",
-        accent="#7fcfc2",
-        accent2="#80b6dc",
-        bord="#244049",
-        muted="#8fa9ae",
-        texte2="#b0c8cc",
-        sur_accent="#0f1c22",
-        halo1="rgba(127,207,194,.07)",
-        halo2="rgba(128,182,220,.06)",
-        ok="#7cc6a2",
-        led="#2f4d56",
-        eteint="#5f7c83",
-        survol="#1b313a",
-        ombre=_OMBRE_SOMBRE,
-    ),
-    "Forêt": _theme(
-        "Mousse et vert sauge",
-        "logo_foret.svg",
-        _AGENTS_SOMBRE,
-        "dark",
-        fond="#141a16",
-        carte="#1b231e",
-        barre="#171e1a",
-        texte="#e2e8e3",
-        accent="#8cc7a3",
-        accent2="#a9c78f",
-        bord="#2b372f",
-        muted="#96a59a",
-        texte2="#b8c4bb",
-        sur_accent="#141a16",
-        halo1="rgba(140,199,163,.06)",
-        halo2="rgba(169,199,143,.05)",
-        ok="#8cc7a3",
-        led="#354339",
-        eteint="#6c7c70",
-        survol="#212b24",
-        ombre=_OMBRE_SOMBRE,
-    ),
-    "Violet": _theme(
-        "Crépuscule lavande et rose poudré",
-        "logo_violet.svg",
-        _AGENTS_SOMBRE,
-        "dark",
-        fond="#18151f",
-        carte="#201c29",
-        barre="#1c1824",
-        texte="#e8e4f0",
-        accent="#b6a4e6",
-        accent2="#dea4c4",
-        bord="#322c40",
-        muted="#a39cb3",
-        texte2="#c6bfd4",
-        sur_accent="#18151f",
-        halo1="rgba(182,164,230,.08)",
-        halo2="rgba(222,164,196,.05)",
-        ok="#7cc6a2",
-        led="#413a52",
-        eteint="#776f88",
-        survol="#282233",
-        ombre=_OMBRE_SOMBRE,
-    ),
-    "Contraste": _theme(
-        "Blanc et noir, très lisible au projecteur",
-        "logo_clair.svg",
-        {
-            "Chef de projet": "#1f4fbf",
-            "Ingénieur technique": "#0b6688",
-            "Marketing": "#a3245c",
-            "Comptable": "#17704a",
-            "Juriste": "#5b34b0",
-            "Équipe Mêtis": "#3b4250",
-        },
-        "light",
-        fond="#ffffff",
-        carte="#ffffff",
-        barre="#f2f3f5",
-        texte="#111418",
-        accent="#1f4fbf",
-        accent2="#1f4fbf",
-        bord="#8a919c",
-        muted="#3b4250",
-        texte2="#252a33",
-        sur_accent="#ffffff",
-        halo1="transparent",
-        halo2="transparent",
-        ok="#17704a",
-        led="#9aa1ab",
-        eteint="#4b5563",
-        survol="#edf2fc",
-        ombre="none",
-    ),
 }
+CLAIRS = {
+    "Clair",
+    "Crème",
+    "Contraste",
+}  # anciens thèmes clairs enregistrés : ils deviennent « Clair »
 
 
 def theme_enregistre() -> str:
     nom = preferences().get("theme", "Sombre")
-    return nom if nom in THEMES else "Sombre"
+    return nom if nom in THEMES else ("Clair" if nom in CLAIRS else "Sombre")
 
 
-def changer_theme() -> None:
-    """Le thème choisi est gardé pour les prochaines ouvertures de l'appli."""
-    if st.session_state.theme not in THEMES:  # un 2e clic sur le thème actif le désélectionne
-        st.session_state.theme = theme_enregistre()
-        return
+def basculer_theme() -> None:
+    """Bouton soleil / lune : passe du mode sombre au mode clair, gardé pour les prochaines ouvertures."""
+    st.session_state.theme = "Clair" if st.session_state.theme == "Sombre" else "Sombre"
     garder_preference("theme", st.session_state.theme)
 
 
@@ -1305,9 +1177,9 @@ VISITE = [
     ),
     (
         ".st-key-theme_haut",
-        "palette",
-        "Les thèmes",
-        "Change les couleurs de l'appli : 7 thèmes. « Contraste » est le plus lisible au projecteur.",
+        "contrast",
+        "Clair ou sombre",
+        "Le soleil passe en mode clair, la lune en mode sombre.",
     ),
     (
         ".st-key-sb_compte",
@@ -2491,7 +2363,7 @@ def changer_langue() -> None:
 
 
 def selecteur_theme() -> None:
-    """Icône palette fixée en haut à droite : le thème se change depuis n'importe quelle page."""
+    """Boutons langue et soleil / lune fixés en haut à droite, sur toutes les pages."""
     st.markdown(
         "<style>.st-key-theme_haut {position:fixed; top:.55rem; right:3.6rem; z-index:999991; "
         "width:auto !important;} .st-key-theme_haut button {padding:.25rem .6rem; min-height:2.2rem;}"
@@ -2500,7 +2372,7 @@ def selecteur_theme() -> None:
     )
     autre = "en" if langue.actuelle() == "fr" else "fr"
     st.markdown(
-        "<style>.st-key-langue_haut {position:fixed; top:.55rem; right:6.9rem; z-index:999991; "
+        "<style>.st-key-langue_haut {position:fixed; top:.55rem; right:6.4rem; z-index:999991; "
         "width:auto !important;} .st-key-langue_haut button {padding:.25rem .6rem; min-height:2.2rem; "
         "font-weight:600; letter-spacing:.04em;}"
         "</style>",
@@ -2513,15 +2385,15 @@ def selecteur_theme() -> None:
             key="bouton_langue",
             help="Passer en anglais" if autre == "en" else "Passer en français",
         )
+    sombre = st.session_state.theme == "Sombre"
     with st.container(key="theme_haut"):
-        with st.popover("", icon=":material/palette:", help="Changer le thème"):
-            st.radio(
-                "Thème",
-                list(THEMES),
-                key="theme",
-                on_change=changer_theme,
-                captions=[THEMES[t].get("detail", "") for t in THEMES],
-            )
+        st.button(
+            "",
+            key="bouton_theme",
+            on_click=basculer_theme,
+            icon=":material/light_mode:" if sombre else ":material/dark_mode:",
+            help="Passer en mode clair" if sombre else "Passer en mode sombre",
+        )
 
 
 def page_connexion() -> None:

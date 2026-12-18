@@ -36,7 +36,7 @@ Tout tourne **sur le PC**, gratuitement : Python, Streamlit et le modèle Hermes
 
 ## Français / English et dictée vocale
 
-- **Changer de langue** : bouton **EN** / **FR** en haut à droite, à côté de la palette des thèmes
+- **Changer de langue** : bouton **EN** / **FR** en haut à droite, à côté du bouton soleil / lune
   (aussi sur la page de connexion). Le choix est gardé pour les prochaines ouvertures.
 - **Interface** : tout le code écrit ses textes en français ; `aipm/langue.py` traduit ce que
   Streamlit affiche grâce au dictionnaire `locales/en.json` (textes exacts + modèles avec `{}`).
@@ -162,7 +162,7 @@ Le menu de gauche suit le projet étape par étape : une étape s'ouvre quand la
 
 Astuces :
 - **Chouettes de l'accueil** : un clic sur une chouette pose directement une question à cet agent.
-- **Thèmes** : l'icône palette, en haut à droite (7 thèmes ; Contraste pour le projecteur).
+- **Mode clair / sombre** : le bouton soleil / lune, en haut à droite ; le choix est gardé.
 - **Barre de gauche** : compte (mot de passe, déconnexion), projets, équipe. Un clic sur un agent permet de couper une sous-tâche ou tout l'agent ; les petits hiboux en couleur sont les sous-tâches faites.
 - **Mode démo (jury)**, à l'accueil : charge le projet exemple GreenBox, plan déjà rempli.
 - **Admin** : page Administration (comptes, rôles, ordre de l'interface par glisser-déposer).
