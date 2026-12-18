@@ -121,6 +121,16 @@ L'admin reçoit en plus : comptes par rôle, connectés sur 7 jours, projets, so
 
 Les citations de `/ask` contiennent aussi `extrait` (le passage cité, 400 caractères au plus), affiché dans le volet « Sources citées ».
 
+## Espace « Mon projet » (lecteur, comme les sources)
+
+| Route | Rôle |
+|---|---|
+| `GET /parcours` | `{"regle_depot": "...", "etapes": [...]}` : les 7 étapes du PBP dans l'ordre (`id`, `numero`, `titre`, `objectif`, `livrable`, `echeance`, `modeles`, `criteres`, `sources`, `a_completer`) |
+| `GET /parcours/{etape_id}` | une étape (`comprendre`, `vision`, `cadrage`, `specification`, `planification`, `suivi`, `livraison`) ; **404** si inconnue |
+| `POST /outils/avancement` | entrée `{"pv", "ev", "ac", "bac"?, "duree_reference"?, "avancement"?}` ; sortie `{"spi", "cpi", "sv", "cv", "eac", "vac", "etc_duree", "delai", "cout", "lecture": [...], "source"}`. Calcul par le code (formules du module 6), aucun appel au modèle. **422** si PV ou AC vaut 0 |
+
+`echeance` est l'heure de Paris affichée sur Boostcamp. `a_completer: true` signale une étape dont les critères de qualité restent à remplir depuis le cours.
+
 ## Routes prévues (à préciser ensemble)
 
 | Route | Rôle | Responsable |
