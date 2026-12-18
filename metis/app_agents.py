@@ -472,6 +472,7 @@ h1, h2, h3 {letter-spacing: -0.01em;}
 .aipm-pas.ferme {opacity:.55;}
 [class*="st-key-pas_"]:hover .aipm-pas.ferme {transform:none; border-color:var(--aipm-bord); background:var(--aipm-carte);}
 .aipm-pres-grille {display:grid; grid-template-columns:repeat(auto-fit, minmax(11rem, 1fr)); gap:1rem; margin:.2rem 0 1.2rem;}
+.aipm-services {grid-template-columns:repeat(auto-fit, minmax(14rem, 1fr));}
 .aipm-pres {border:1px solid var(--aipm-bord); border-radius:12px; padding:.9rem 1rem; background:var(--aipm-carte);}
 .aipm-pas {min-height:10rem;}
 .aipm-pres b {display:block; margin:.3rem 0 .3rem; font-size:1.02rem;}
@@ -980,12 +981,7 @@ DISPOSITION = Path(__file__).parent / "data" / "disposition.json"
 ZONES = {
     "barre": (
         "Blocs de la barre de gauche",
-        {
-            "projets": "Projets",
-            "equipe": "L'équipe",
-            "retient": "Ce que Mêtis retient",
-            "raccourcis": "Raccourcis",
-        },
+        {"projets": "Projets", "retient": "Ce que Mêtis retient", "raccourcis": "Raccourcis"},
         False,
     ),
     "accueil": (
@@ -993,7 +989,7 @@ ZONES = {
         {
             "intro": "Logo et présentation",
             "presentation": "Mêtis en bref",
-            "etapes": "Les 3 étapes",
+            "services": "Les services",
             "actions": "Boutons (commencer, mode démo)",
         },
         False,
@@ -1157,31 +1153,26 @@ def _accueil_presentation(mem: dict) -> None:
     st.markdown(f'<div class="aipm-pres-grille">{cartes}</div>', unsafe_allow_html=True)
 
 
-def _accueil_etapes(mem: dict) -> None:
-    ph = gestion.phase(mem)
-    pas = [
-        ("Démarrer un projet", "Ton idée, ton équipe, tes moyens.", PAGE_CAHIER, True),
-        (
-            "Étude de faisabilité",
-            "5 agents étudient le projet et rendent un verdict.",
-            PAGE_FAISA,
-            ph >= 1,
-        ),
-        ("Gestion de projet", "Plan, Gantt, WBS, risques et outils.", PAGE_GESTION, ph >= 3),
-    ]
-    # Chaque carte est cliquable : un lien de page invisible la recouvre (CSS .st-key-pas_N), ce qui garde
-    # la session. Une étape pas encore ouverte reste grisée : on avance dans l'ordre.
-    for n, (col, (titre, texte, page, ouvert)) in enumerate(zip(st.columns(3), pas), start=1):
-        with col.container(key=f"pas_{n}"):
-            fin = "Ouvrir →" if ouvert else "🔒 Après l'étape " + str(n - 1)
-            st.markdown(
-                f'<div class="aipm-pas{"" if ouvert else " ferme"}"><span class="aipm-num">ÉTAPE {n}</span>'
-                f'<b>{titre}</b><span class="aipm-muted">{texte}</span>'
-                f'<span class="aipm-aller">{fin}</span></div>',
-                unsafe_allow_html=True,
-            )
-            st.page_link(page, label=f"Étape {n} : {titre}", disabled=not ouvert)
-    st.write("")
+# Les services de la plateforme : (icône Material, titre, texte court)
+SERVICES_ACCUEIL = [
+    ("fact_check", "Étude de faisabilité", "Un verdict clair avant de te lancer."),
+    ("view_timeline", "Planning", "Gantt, WBS et jalons datés."),
+    ("warning", "Gestion des risques", "Risques notés, actions prévues."),
+    ("euro", "Budget et juridique", "Coûts, aides, statut, RGPD."),
+    ("forum", "Assistant IA", "Des réponses sourcées, à tout moment."),
+    ("hub", "Outils d'équipe", "Jira, Slack, Google Agenda."),
+]
+
+
+def _accueil_services(mem: dict) -> None:
+    cartes = "".join(
+        f'<div class="aipm-pres"><span class="material-symbols-rounded">{icone}</span>'
+        f'<b>{_(titre)}</b><span class="aipm-muted">{_(texte)}</span></div>'
+        for icone, titre, texte in SERVICES_ACCUEIL
+    )
+    st.markdown(
+        f'<div class="aipm-pres-grille aipm-services">{cartes}</div>', unsafe_allow_html=True
+    )
 
 
 def _accueil_actions(mem: dict) -> None:
@@ -1293,17 +1284,12 @@ VISITE = [
         "Le menu",
         "3 étapes : démarrer, étudier la faisabilité, gérer. Chacune s'ouvre quand la précédente est faite.",
     ),
+    (".st-key-acc_presentation", "info", "Mêtis en bref", "Ce qu'est Mêtis et pour qui."),
     (
-        ".st-key-acc_presentation",
-        "info",
-        "Mêtis en bref",
-        "Ce qu'est Mêtis, pour qui, et ses objectifs.",
-    ),
-    (
-        ".st-key-acc_etapes",
-        "route",
-        "Les 3 étapes",
-        "Pas faisable : on réinitialise et on revoit la fiche. Faisable : la gestion de projet s'ouvre.",
+        ".st-key-acc_services",
+        "apps",
+        "Les services",
+        "Ce que fait la plateforme pour ton projet, de l'étude aux outils de l'équipe.",
     ),
     (
         ".st-key-acc_actions",
@@ -1334,13 +1320,6 @@ VISITE = [
         "folder_open",
         "Tes projets",
         "Crée un nouveau projet ou passe de l'un à l'autre. Chacun garde son étude et sa mémoire.",
-    ),
-    (
-        ".st-key-sb_equipe",
-        "toggle_on",
-        "L'équipe et ses sous-tâches",
-        "Les petits hiboux en couleur sont les sous-tâches faites. Clique sur un agent pour couper une "
-        "sous-tâche ou tout l'agent.",
     ),
     (
         ".st-key-sb_retient",
@@ -1412,7 +1391,7 @@ def page_accueil() -> None:
     blocs = {
         "intro": _accueil_intro,
         "presentation": _accueil_presentation,
-        "etapes": _accueil_etapes,
+        "services": _accueil_services,
         "actions": _accueil_actions,
     }
     for bloc in ordre("accueil"):
@@ -3522,87 +3501,6 @@ def basculer_tache(cle: str, cle_widget: str) -> None:
     memoire.activer_tache(mem, cle, st.session_state[cle_widget], PAR_CLE[cle]["titre"])
 
 
-def _barre_equipe(mem_barre: dict) -> None:
-    # --- L'équipe : un hibou par agent, ses petits hiboux (les sous-tâches) et un accès direct
-    st.markdown('<div class="aipm-sb-titre">L\'équipe</div>', unsafe_allow_html=True)
-    eteints = memoire.inactifs(mem_barre)
-    coupees = memoire.taches_inactives(mem_barre)
-    for agent in ordre("agents"):
-        _initiales, couleur = STYLE[agent]
-        cases_agent = [c for c in CASES if c["agent"] == agent]
-        actives = [c for c in cases_agent if c["cle"] not in coupees]
-        nb = sum(1 for c in actives if c["cle"] in mem_barre["tableau"])
-        etat = "désactivé" if agent in eteints else f"{nb}/{len(actives)} sous-tâches"
-        g, d = st.columns([1, 4], vertical_alignment="center", gap="small")
-        g.markdown(
-            f'<div class="aipm-sb-hibou">{hibou(couleur, 34, agent in eteints, agent)}</div>',
-            unsafe_allow_html=True,
-        )
-        with d.popover(f"{agent}", use_container_width=True):
-            st.markdown(
-                f'<div class="aipm-agent">{hibou(couleur, 46, titre=agent)}<div>'
-                f'<div class="aipm-nom" style="color:{couleur}">{agent}</div>'
-                f'<div class="aipm-role">{ROLES.get(agent, "")}</div></div></div>',
-                unsafe_allow_html=True,
-            )
-            st.markdown(
-                '<div class="aipm-muted" style="font-size:.8rem;margin:.2rem 0">Sous-tâches '
-                "(désactive celles dont ton projet n'a pas besoin)</div>",
-                unsafe_allow_html=True,
-            )
-            for c in cases_agent:
-                coupee, faite = c["cle"] in coupees, c["cle"] in mem_barre["tableau"]
-                h, b = st.columns([1, 7], vertical_alignment="center", gap="small")
-                h.markdown(
-                    hibou(couleur, 22, coupee or not faite, opacite=0.25 if coupee else 0.5),
-                    unsafe_allow_html=True,
-                )
-                cle_w = f"sb_tache_{c['cle']}"
-                st.session_state[cle_w] = not coupee
-                b.toggle(
-                    f"{c['sous_agent']} · {'fait' if faite else 'à faire'}",
-                    key=cle_w,
-                    on_change=basculer_tache,
-                    args=(c["cle"], cle_w),
-                    disabled=agent in eteints or not mem_barre["projet"],
-                    help=f"{c['titre']}. Désactivée : l'étude ne la fait plus et elle sort du plan.",
-                )
-            st.caption(f"État : {etat}")
-            if agent != memoire.TOUJOURS_ACTIF and mem_barre["projet"]:
-                st.session_state[f"sb_actif_{agent}"] = agent not in eteints
-                st.toggle(
-                    "Agent actif pour ce projet",
-                    key=f"sb_actif_{agent}",
-                    on_change=basculer,
-                    args=(agent, f"sb_actif_{agent}"),
-                )
-            st.button(
-                "Lui poser une question",
-                key=f"sb_q_{agent}",
-                icon=":material/forum:",
-                disabled=agent in eteints,
-                on_click=demander_a,
-                args=(agent,),
-                use_container_width=True,
-            )
-        petits = ""
-        for c in cases_agent:
-            coupee, faite = c["cle"] in coupees, c["cle"] in mem_barre["tableau"]
-            libelle = "désactivée" if coupee else ("fait" if faite else "à faire")
-            petits += hibou(
-                couleur,
-                15,
-                agent in eteints or coupee or not faite,
-                f"{c['sous_agent']} : {libelle}",
-                "aipm-hibou-petit" + (" coupee" if coupee else ""),
-                0.2 if coupee else 0.45,
-            )
-        st.markdown(
-            f'<div class="aipm-sb-etat aipm-sb-petits">{petits}<span>{etat}</span></div>',
-            unsafe_allow_html=True,
-        )
-
-
 def _barre_retient(mem_barre: dict) -> None:
     # --- Ce que Mêtis retient (mémoire de l'utilisateur)
     if mem_barre["projet"]:
@@ -3670,12 +3568,7 @@ with st.sidebar:
     menu_lateral(mem_barre)
     with st.container(key="sb_compte"):
         mon_compte()
-    _blocs = {
-        "projets": _barre_projets,
-        "equipe": _barre_equipe,
-        "retient": _barre_retient,
-        "raccourcis": _barre_raccourcis,
-    }
+    _blocs = {"projets": _barre_projets, "retient": _barre_retient, "raccourcis": _barre_raccourcis}
     for _bloc in ordre("barre"):
         with st.container(key=f"sb_{_bloc}"):
             _blocs[_bloc](mem_barre)
