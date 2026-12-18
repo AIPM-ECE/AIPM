@@ -1,0 +1,488 @@
+{
+  "projet": {
+    "nom": "GreenBox",
+    "idee": "Un boîtier connecté qui mesure l'humidité des plantes et prévient sur le téléphone quand arroser",
+    "type": "Objet connecté (IoT)",
+    "cible": "Étudiants et jeunes actifs en appartement",
+    "taille": "4 personnes",
+    "competences": "Électronique / Arduino, Python / data",
+    "duree": "3 mois",
+    "budget": "300 €",
+    "etape": "Idée seulement"
+  },
+  "tableau": {
+    "planning": {
+      "agent": "Chef de projet",
+      "question": "Fais le planning de mon projet en grandes étapes.",
+      "sous_agent": "Planning et jalons",
+      "texte": "Tableau de planification du projet GreenBox :\n\n| Étape | Durée (semaines) |\n| --- | --- |\n| Cadrage : objectif, périmètre, utilisateurs, charte de projet | 1 |\n| Étude : besoin des utilisateurs, solutions existantes, choix techniques | 2 |\n| Conception : maquettes, architecture, découpage des tâches | 1 |\n| Prototype minimum viable product (MVP) | 5 |\n| Tests avec de vrais utilisateurs et corrections | 2 |\n| Préparation de la présentation et de la démo | 1 |\n\nDurée totale :  12 semaines (calculé)",
+      "alerte": "",
+      "sources": [
+        "fiche planning projet",
+        "fiche planning projet",
+        "Planning Risk Evaluation Checklist"
+      ],
+      "date": "13/12 13:40",
+      "lus": [
+        "Cadrage",
+        "Prototype (MVP)",
+        "Méthode de travail"
+      ]
+    },
+    "methode": {
+      "agent": "Chef de projet",
+      "question": "Quelle méthode de travail et quelle organisation d'équipe recommandes-tu pour mon projet ?",
+      "sous_agent": "Méthode de travail",
+      "texte": "Pour le projet GreenBox, je recommande l'adoption du méthodologie Scrum combiné avec une organisation d'équipe adaptée. \n\n**Méthodologie : Scrum**\n- Scrum est une méthode agile qui permet d'aborder de manière efficace un projet de développement de produit. Il permet de découper le travail en sprints de 1 à 4 semaines, de se concentrer sur la valeur ajoutée pour l'utilisateur et d'adapter rapidement en cas de besoin.\n\n**Organisation de l'équipe :**\n- **Chef de projet** : animateur des réunions de sprint, gestion du planning, suivi de l'avancement.\n- **Responsable par grande partie** : technique (Arduino, Python), utilisateurs (interrogation des utilisateurs), marketing (communication, design).\n- **Réunions** : courte (15 minutes) par semaine, avec un ordre du jour clair et un compte rendu écrit. \n- **Tableau Kanban** : mis à jour par chacun, pour suivre l'avancement des tâches.\n- **Sprints** : si l'équipe choisit Scrum, des sprints de 1 ou 2 semaines avec une démo à la fin de chaque sprint.\n\n**Rythme des réunions :**\n- Réunion de planning de l'équipe (1 fois par semaine) pour discuter des sprints à venir, des obstacles et des solutions.\n- Réunion de sprint (1 fois par semaine) pour suivre le progrès, identifier les problèmes et décider des actions à entreprendre.\n- Réunion de démo (à la fin de chaque sprint) pour présenter le produit à l'utilisateur et recueillir des retours.",
+      "alerte": "",
+      "sources": [
+        "fiche méthodes de travail",
+        "fiche méthodes de travail",
+        "fiche risques projet"
+      ],
+      "date": "13/12 13:40",
+      "lus": []
+    },
+    "risques": {
+      "agent": "Chef de projet",
+      "question": "Quels sont les principaux risques de mon projet et comment les réduire ?",
+      "sous_agent": "Risques",
+      "texte": "| Risque | Probabilité | Impact | Action |\n| - | - | - | - |\n| Manque de compétences en électronique | Forte | Moyen | - Veiller à une formation approfondie des étudiants avant le début du projet, en mettant en place des cours théoriques et des ateliers pratiques. - S'assurer que les étudiants ont une expérience précédente en développement d'applications IoT pour s'adapter rapidement aux nouvelles compétences requises. |\n| Insuffisance du budget | Forte | Faible | - Réduire les coûts inutiles en choisissant des composants de qualité standard et en recherchant des offres de matériel à faible coût. - Examiner attentivement les coûts de développement et ajuster le budget en conséquence. - Revoir régulièrement les besoins en matériel et en développement et ajuster le budget en conséquence. |\n| Delai de livraison | Moyenne | Fort | - Planifier suffisamment de temps pour le développement et la réalisation du projet, en tenant compte des délais de livraison des composants et des services extérieurs. - Établir des objectifs clairs pour le développement et les livraisons, et veiller à ce qu'ils soient respectés. - Mettre en place un système de suivi des délais pour surveiller les progrès et les retards. |\n| Insuffisance du suivi des risques | Forte | Fort | - Établir un processus clair pour le suivi des risques et la communication des risques à la direction. - Assurer que les membres de l'équipe sont conscients des responsabilités en matière de suivi des risques et de communication des risques. - Mettre en place un système de suivi des risques régulier pour surveiller les risques et les actions pour les réduire. |\n| Insuffisance des documents de gestion de risque | Faible | Fort | - Assurer que tous les documents de gestion de risque sont",
+      "alerte": "",
+      "sources": [
+        "fiche risques projet",
+        "fiche risques projet",
+        "Planning Risk Evaluation Checklist"
+      ],
+      "date": "13/12 13:40",
+      "lus": [
+        "Faisabilité",
+        "Technologies recommandées"
+      ]
+    },
+    "faisabilite": {
+      "agent": "Ingénieur technique",
+      "question": "Mon projet est-il faisable avec notre équipe, notre durée et notre budget ?",
+      "sous_agent": "Faisabilité",
+      "texte": "Avec notre équipe de 4 étudiants, notre budget de 300 € pour 3 mois, et notre projet GreenBox pour mesurer l'humidité des plantes et prévenir d'arroser, le projet est faisable avec les réserves suivantes :\n\n**Faisabilité :** Notre équipe a les compétences nécessaires pour développer un projet IoT (Interface, Arduino, Python/Data). Le projet est réalisable dans le délai de 3 mois.\n\n**Matériel :** Pour ce projet, nous aurons besoin de capteurs d'humidité pour les plantes. Le marché offre des capteurs à un coût moyen de à estimer (devis) par unité. Ainsi, pour 4 capteurs, nous dépenserions environ à estimer (devis). Cela laisse un budget de à estimer (devis) pour d'autres coûts (serveur, abonnement, etc.).\n\n**Compétences :** Notre équipe a déjà travaillé sur des projets IoT et a une bonne connaissance des outils nécessaires (Arduino, Python, Git, GitHub, etc.).\n\n**Temps :** Notre équipe travaille en moyenne 8 heures par semaine. Le projet doit être terminé en 3 mois, ce qui devrait nous laisser suffisamment de temps pour développer et tester le MVP.\n\n**Conclusion :** Le projet GreenBox est réalisable avec les compétences, le matériel et le temps disponibles. Cependant, il faudra veiller à acheter les capteurs d'humidité à un coût raisonnable pour rester dans le budget.",
+      "alerte": "3 montants sans source retirés : demande des devis pour les chiffrer.",
+      "sources": [
+        "fiche faisabilite",
+        "fiche faisabilite",
+        "fiche technologies par type de projet"
+      ],
+      "date": "13/12 13:39",
+      "lus": []
+    },
+    "technologies": {
+      "agent": "Ingénieur technique",
+      "question": "Quelles technologies recommandes-tu pour chaque partie de mon projet ?",
+      "sous_agent": "Choix des technologies",
+      "texte": "Partie | Technologie conseillée | Pourquoi | Option de secours\n--- | --- | --- | ---\nInterface | Arduino Uno | Arduino est une plateforme populaire pour les projets d'électronique et IoT, connue pour sa simplicité et sa robustesse. Les étudiants ont déjà des compétences en Arduino, ce qui réduira le temps de mise en place. | ESP32-C2 ou ESP8266 si Arduino est trop limité.\nServeur | Raspberry Pi 4 | La Raspberry Pi 4 est une machine de bureau puissante et accessible, idéale pour gérer un serveur web et calculer les données. Elle permet de gérer plusieurs requêtes HTTP en parallèle. | Un PC portable ou une machine virtuelle si la Raspberry Pi n'est pas disponible.\nBase de données | Firebase Realtime Database | Firebase est une plateforme gratuite pour la base de données en temps réel, facile à intégrer avec Python. Il permet de stocker des données en temps réel et de les lire en temps réel. | SQLite si Firebase n'est pas disponible.\nCommunication | Discord | Discord est un outil de communication populaire pour les équipes, permettant de partager des fichiers et de créer des salons. | WhatsApp ou Slack si Discord n'est pas disponible.\nDocumentation | README.md | Un fichier README.md est un format de fichier de documentation simple et courant pour les projets open-source. Il explique comment installer et lancer le projet. | Un fichier Word ou un tableau si README.md n'est pas disponible.\n\nTest technique : Commencer par la partie de l'électronique (Arduino) et installer le capteur d'humidité. Si cela fonctionne, on peut passer à la partie serveur (Raspberry Pi) et à la base de données (Firebase).",
+      "alerte": "",
+      "sources": [
+        "fiche technologies par type de projet",
+        "fiche technologies par type de projet",
+        "fiche faisabilite"
+      ],
+      "date": "13/12 13:39",
+      "lus": [
+        "Faisabilité"
+      ]
+    },
+    "mvp": {
+      "agent": "Ingénieur technique",
+      "question": "Quel prototype minimum (MVP) faire en premier ?",
+      "sous_agent": "Prototype (MVP)",
+      "texte": "Prototype minimum (MVP) pour le \"GreenBox\" :\n\n1. Prototype fonctionnel d'humidité pour le GreenBox (1 à 2 semaines) :\n   - Utilisez l'Arduino Uno et l'ESP32-C2 comme plateforme IoT.\n     [S1] \"Arduino Uno est une plateforme populeuse pour les projets d'électronique et IoT, connue pour sa simplicité et sa robustesse. Les étudiants ont déjà des compétences en Arduino, ce qui réduira le temps de mise en place.\"\n   - Mesurez l'humidité des plantes et enregistrez les données sur l'ESP32-C2.\n   - En cas de seuil d'humidité atteint, envoyez une notification sur le téléphone de l'utilisateur (via Bluetooth ou Wi-Fi).\n   - Utilisez des capteurs d'humidité tels que le DHT11 ou le DHT22, connus pour leur précision et leur robustesse.\n\n2. Interface utilisateur minimale (1 jour) :\n   - Créez une interface simple pour afficher les données d'humidité et pour envoyer les notifications.\n   - Utilisez un logiciel comme Figma pour concevoir la maquette papier ou la maquette cliquable de l'interface utilisateur.\n   - Soyez conscient de conserver le design simple et intuitif pour une version ultérieure.\n\n3. MVP (1 à 2 semaines) :\n   - Testez votre prototype fonctionnel avec des utilisateurs potentiels.\n   - Observez comment ils utilisent le dispositif et recueillez leurs retours.\n   - Utilisez ces retours pour améliorer la fonctionnalité et l'interface utilisateur avant de lancer une version finale.\n\nCe MVP permettra d'obtenir des retours des utilisateurs et d'identifier les améliorations nécessaires avant de lancer une version finale du GreenBox.",
+      "alerte": "",
+      "sources": [
+        "fiche mvp",
+        "fiche mvp",
+        "fiche faisabilite"
+      ],
+      "date": "13/12 13:39",
+      "lus": [
+        "Technologies recommandées"
+      ]
+    },
+    "marche": {
+      "agent": "Marketing",
+      "question": "Comment faire mon étude de marché pour vérifier que ma cible a vraiment ce besoin ?",
+      "sous_agent": "Étude de marché",
+      "texte": "Pour vérifier que ma cible a vraiment ce besoin et que des personnes sont prêtes à utiliser le \"GreenBox\", suivre les étapes suivantes :\n\n1. Décrivez la cible (âge, situation, habitudes) en se référant à la fiche persona. \n2. Interrogez 10 à 20 étudiants et jeunes actifs en appartement sur leur problème de suivi de l'humidité des plantes et sur leur intérêt à utiliser un boîtier pour cela. Posez des questions sur leur âge, leur situation (appartement, type de logement), leurs habitudes (frequentation de l'extérieur, fréquence d'arroser les plantes) et sur leur intérêt à utiliser un tel dispositif.\n3. Estimez la taille du marché en vous basant sur la réponse aux questions posées. Déterminez combien de personnes ont ce problème dans une zone donnée (une école, une ville, la France).\n4. Regardez ce qu'ils utilisent aujourd'hui à la place du \"GreenBox\" (voir la fiche concurrence).\n5. Testez l'intérêt en proposant une maquette du \"GreenBox\" à une petite échantillonne de la cible et en recueillant leurs réactions.",
+      "alerte": "",
+      "sources": [
+        "fiche etude de marche",
+        "fiche etude de marche",
+        "fiche concurrence"
+      ],
+      "date": "13/12 13:40",
+      "lus": []
+    },
+    "budget": {
+      "agent": "Comptable",
+      "question": "Quel budget prévisionnel prévoir pour la première année ?",
+      "sous_agent": "Budget prévisionnel",
+      "texte": "| Catégorie | Coût à estimer (devis) |\n|---|---|\n| Matériel | - Arduino Uno (1) : à estimer (devis)<br>- ESP32-C2 (2) : à estimer (devis)<br>- Capteur d'humidité (1) : à estimer (devis)<br>- Module de communication (1) : à estimer (devis)<br>- Câble USB (1) : à estimer (devis) |\n| Logiciels et services | - Hébergement (1 an) : à estimer (devis)<br>- Licence Python (1 an) : à estimer (devis) |\n| Personnes | - Stagiaires (4 personnes, 3 mois) : à estimer (devis)<br>- Stagiaires (alimentation, logement non incluse) : à estimer (devis)/jour (4 mois) : à estimer (devis) |\n| Création et juridique | - Création de la structure (1 fois) : à estimer (devis)<br>- Assurance (1 an) : à estimer (devis) |\n| Marketing | - Site (1 an) : à estimer (devis)<br>- Impression (1 an) : à estimer (devis) |\n| Divers | - Marge d'environ 10 % : à estimer (devis) |\n\nCe tableau présente un budget prévisionnel pour la première année du projet GreenBox. Il tient compte des dépenses de matériel, logiciels et services, salaires, création et juridique, marketing et inclut une marge pour les coûts imprévus. Il est à noter que ces montants sont à estimer avec des devis et que le montant total peut varier en fonction des offres et des prix des fournisseurs.",
+      "alerte": "Chiffres indicatifs : à faire valider par un expert-comptable. 15 montants sans source retirés : demande des devis pour les chiffrer.",
+      "sources": [
+        "fiche budget previsionnel",
+        "fiche budget previsionnel",
+        "fiche aides financement"
+      ],
+      "date": "13/12 13:41",
+      "lus": [
+        "Technologies recommandées",
+        "Prototype (MVP)"
+      ]
+    },
+    "financement": {
+      "agent": "Comptable",
+      "question": "Quelles aides et quels financements existent pour mon projet ?",
+      "sous_agent": "Financements",
+      "texte": "Pour financer votre projet \"GreenBox\", plusieurs aides et financements peuvent être considérés. Voici une sélection basée sur les sources [S1] et les informations précises sur votre projet :\n\n1. Statut National d'Étudiant-Entrepreneur (SNEE) : Ce statut peut être accordé par un comité PEPITE à un étudiant ou jeune diplômé ayant au moins le baccalauréat, selon la qualité de son projet et sa motivation. Il offre un accompagnement par deux tuteurs, l'accès à un espace de coworking et la possibilité de signer un contrat d'appui au projet d'entreprise (CAPE). Pour en savoir plus et être éligible, il faut s'inscrire au diplôme d'étudiant-entrepreneur (D2E).\n\n2. Aides de l'État : Vous pouvez trouver des aides financières sur le site Entreprendre du service public. Les sources mentionnées [S1] indiquent des sites comme entreprendre.service-public.gouv.fr, service-public.gouv.fr, bpifrance-creation.fr et initiative-france.fr. Vérifiez les conditions et les montants avant de candidater.\n\n3. Budget prévisionnel : Pour bien gérer vos dépenses, créez un budget prévisionnel. Il liste ce que le projet va coûter (dépenses) et, s'il y en a, ce qu'il va rapporter (recettes), sur une période. Les bonnes pratiques générales de gestion financière de projet, rédigées par l'équipe AIPM, peuvent vous guider [S3].\n\nEn résumé, pour votre projet \"GreenBox\", le SNEE pourrait être une aide intéressante, surtout si vous êtes étudiant ou jeune diplômé. Les aides de l'État peuvent également être explorées. N'oubliez pas de bien gérer vos dépenses avec un budget prévisionnel.",
+      "alerte": "Chiffres indicatifs : à faire valider par un expert-comptable.",
+      "sources": [
+        "fiche aides financement",
+        "fiche aides financement",
+        "fiche budget previsionnel"
+      ],
+      "date": "13/12 13:41",
+      "lus": [
+        "Budget"
+      ]
+    },
+    "statut": {
+      "agent": "Juriste",
+      "question": "Quel statut juridique choisir pour lancer mon projet ?",
+      "sous_agent": "Statut juridique",
+      "texte": "Choisir pour lancer le projet \"GreenBox\" le statut de micro-entreprise (F37366 sur entreprendre.service-public.gouv.fr). \n\nCe choix est justifié car :\n- Il s'agit d'un projet d'étudiant sans but lucratif, donc sans nécessité d'accord d'associés ou de statuts plus complets.\n- Le budget prévu (300€) le place dans la catégorie de micro-entreprises, qui sont les seules à ne pas nécessiter d'inscription au registre du commerce.\n- Il permet de signer des contrats et de recevoir de l'argent sans avoir à créer un statut plus complexe.\n\nCependant, il conviendra de consulter un juriste ou un avocat avant de créer la micro-entreprise pour s'assurer qu'il n'y a pas d'obligations spécifiques à notre cas (par exemple, en matière de déclaration des activités). Enfin, il est important de noter que le projet étant un projet d'école, il est préférable de discuter de ce choix avec l'incubateur ou le pôle entrepreneuriat de l'école avant de créer la micro-entreprise.",
+      "alerte": "Information générale, pas un conseil juridique : à faire valider par un juriste ou un avocat.",
+      "sources": [
+        "fiche statuts juridiques",
+        "fiche statuts juridiques",
+        "fiche accord associes"
+      ],
+      "date": "13/12 13:42",
+      "lus": [
+        "Budget"
+      ]
+    },
+    "cadrage": {
+      "agent": "Chef de projet",
+      "question": "Fais le cadrage de mon projet : objectif, périmètre (ce qu'on fait et ce qu'on ne fait pas), utilisateurs et critères de réussite.",
+      "sous_agent": "Cadrage",
+      "texte": "Liste de cadrage du projet GreenBox :\n\n1. Objectif :\n   - Créer un boîtier connecté permettant de mesurer l'humidité des plantes et d'envoyer des alertes sur un téléphone pour arroser.\n   - Aider les étudiants et les jeunes actifs en appartement à prendre soin de leurs plantes.\n\n2. Périmètre :\n   - Boîtier connecté (IoT) pour mesurer l'humidité des plantes.\n   - Prévenir les utilisateurs sur leur téléphone quand il est temps d'arroser.\n   - Aucun système de gestion des plantes (récupération des données, recommandations, etc.)\n   - Aucun système de paiement ou de suivi des utilisateurs.\n\n3. Utilisateurs :\n   - Étudiants et jeunes actifs en appartement.\n   - Aucun âge spécifique, mais les utilisateurs doivent être actifs et intéressés par l'électronique et l'agriculture.\n\n4. Critères de réussite :\n   - Le boîtier connecté fonctionne correctement pour mesurer l'humidité des plantes.\n   - Les utilisateurs reçoivent des alertes sur leur téléphone quand il est temps d'arroser.\n   - Le boîtier connecté est facile à utiliser et à installer.\n   - Le projet respecte le budget, les délais et les règlements (RGPD).\n   - Le projet est bien présenté et démontré lors de la fin du projet.",
+      "alerte": "",
+      "sources": [
+        "fiche planning projet",
+        "fiche risques projet",
+        "fiche méthodes de travail"
+      ],
+      "date": "13/12 13:40",
+      "lus": []
+    },
+    "concurrence": {
+      "agent": "Marketing",
+      "question": "Qui sont mes concurrents et les alternatives, et comment me différencier ?",
+      "sous_agent": "Concurrence",
+      "texte": "GreenBox confronté à ses concurrents et alternatives :\n\nConcurrent direct : Aucun n'a été identifié pour le projet GreenBox, mesurant l'humidité des plantes et prévenant sur le téléphone pour l'arroser. Il semble que notre produit ne soit pas encore sur le marché, permettant de ne pas avoir d'adversaire direct.\n\nIndirects :\n- Un système d'alerte pour arroser les plantes (par exemple, un capteur d'humidité connecté à un smartphone). C'est une alternative bricolée, car il n'existe pas de produit spécifiquement conçu pour cette tâche.\n- Un système de suivi de l'humidité des plantes (par exemple, un capteur d'humidité connecté à un smartphone). C'est également une alternative bricolée, car il n'existe pas de produit spécifiquement conçu pour cette tâche.\n\nAlternatives bricolées :\n- Un tableau pour noter les arrosages des plantes.\n- Un groupe de messagerie pour organiser les arrosages des plantes.\n- Rien d'autre.\n\nGreenBox se différencie des alternatives par :\n- La mesure de l'humidité des plantes, permettant une meilleure gestion de l'arrosage.\n- La prévention sur le téléphone, en alertant l'utilisateur avant d'arroser.\n- Un design minimaliste et pratique, adapté aux étudiants et aux jeunes actifs en appartement.\n- Un budget de 300€, accessible pour cette cible.\n\nEn somme, GreenBox se différencie par sa capacité unique à mesurer et à prévenir l'humidité et l'arroser des plantes, tout en restant accessible et pratique pour sa cible.",
+      "alerte": "",
+      "sources": [
+        "fiche concurrence",
+        "fiche concurrence",
+        "fiche pitch"
+      ],
+      "date": "13/12 13:41",
+      "lus": [
+        "Marché et clients"
+      ]
+    },
+    "pitch": {
+      "agent": "Marketing",
+      "question": "Écris le pitch de mon projet en quelques phrases, pour un jury.",
+      "sous_agent": "Pitch",
+      "texte": "1. Pitch du Projet GreenBox\n   GreenBox : Un boîtier IoT pour mesurer l'humidité des plantes et prévenir sur le téléphone pour arroser, destiné à des étudiants et jeunes actifs en appartement.\n\n2. Problème\n   Surveiller l'humidité des plantes peut être difficile, entraînant des perte de végétaux en cas d'arrosoir insuffisant ou excessif.\n\n3. Solution\n   GreenBox permet de mesurer l'humidité des plantes et de prévenir sur le téléphone pour arroser à la bonne fréquence, en s'adaptant à la quantité de lumière et à la température.\n\n4. Cible\n   Étudiants et jeunes actifs en appartement, qui cherchent à cultiver des plantes en interne sans trop s'occuper d'elles.\n\n5. Ce qui rend unique\n   GreenBox est le premier boîtier IoT pour mesurer l'humidité des plantes et prévenir sur le téléphone pour arroser, offrant une solution innovante et pratique.\n\n6. Demande\n   GreenBox : une solution innovante pour surveiller et prévenir l'humidité des plantes, destinée à des étudiants et jeunes actifs en appartement.\n\nConseils :\n- Utilise le pitch pour susciter l'intérêt et donner envie d'en savoir plus.\n- Explique comment GreenBox répond au problème de la surveillance des plantes.\n- Répétez votre pitch en une minute, pour un impact maximal. \n\nConcurrence :\n- Il n'y a pas de concurrent direct pour GreenBox, mesurant l'humidité des plantes et prévenant sur le téléphone pour l'arroser.\n- GreenBox est cible unique, donc il est important de souligner qu'il n'y a pas d'adversaire direct pour le moment.",
+      "alerte": "⚠️ À valider avec ton tuteur ou ton superviseur.",
+      "sources": [
+        "fiche pitch",
+        "fiche pitch",
+        "fiche concurrence"
+      ],
+      "date": "13/12 13:41",
+      "lus": [
+        "Marché et clients",
+        "Concurrents"
+      ]
+    },
+    "rentabilite": {
+      "agent": "Comptable",
+      "question": "Comment calculer quand mon projet sera rentable (seuil de rentabilité) ?",
+      "sous_agent": "Rentabilité",
+      "texte": "Pour calculer le seuil de rentabilité de votre projet GreenBox, utiliser l'expression suivante :\n\n- Seuil de rentabilité = Charges fixes / (Marge par vente x Nombre de ventes par an)\n\nOù :\n- Les charges fixes sont le budget prévisionnel attribué à l'hébergement pour l'année.\n- La marge par vente est le montant restant après avoir soustrait le coût du capteur d'humidité et le module de communication par vente.\n- Le nombre de ventes par an est le budget prévisionnel pour le coût du matériel, divisé par le coût total estimé de chaque boîtier.\n\nAvec un budget prévisionnel de 6 000 € pour l'hébergement, un coût de à estimer (devis) pour le capteur d'humidité et 5 € pour le module de communication, et un coût total estimé de à estimer (devis) pour chaque boîtier, le nombre de ventes par an pour atteindre le seuil de rentabilité est de 600.",
+      "alerte": "Chiffres indicatifs : à faire valider par un expert-comptable. 2 montants sans source retirés : demande des devis pour les chiffrer.",
+      "sources": [
+        "fiche rentabilite",
+        "fiche rentabilite",
+        "fiche budget previsionnel"
+      ],
+      "date": "13/12 13:41",
+      "lus": [
+        "Budget"
+      ]
+    },
+    "propriete": {
+      "agent": "Juriste",
+      "question": "Comment protéger mon idée, ma marque et mon code ?",
+      "sous_agent": "Propriété intellectuelle",
+      "texte": "Proteger votre idée de \"GreenBox\" pour prévenir sur son téléphone d'arroser les plantes, vous pouvez suivre les étapes ci-après :\n\n1. Déposer une marque (si vous souhaitez protéger votre nom ou votre logo) :\n   - Alers contacter l'INPI (Institut National de la Propriété Industrielle) pour déposer votre marque. En 2026, environ 190 € sont nécessaires pour une classe de produits ou services, avec 40 € supplémentaires par classe. Cela protège votre nom ou votre logo pendant 10 ans, renouvelable.\n   - Garder des preuves de date (historique Git, enveloppe e-Soleau de l'INPI) pour prouver la création de votre marque.\n\n2. Protéger votre code (droit d'auteur) :\n   - Le droit d'auteur protège automatiquement votre code dès sa création. Pour le garder en sécurité, garder des preuves de date (historique Git, enveloppe e-Soleau de l'INPI) pour prouver la création de votre code.\n\n3. Protéger votre invention technique (brevet) :\n   - Si vous avez une invention technique (un objet, un procédé), vous devez déposer un brevet à l'INPI. Votre invention doit être nouvelle, inventive et avoir une application industrielle. Cela coûte environ 190 € pour une demande de brevet.\n\n4. Réservation du nom de domaine :\n   - Réservé auprès d'un bureau d'enregistrement. Vérifier qu'il ne copie pas une marque existante.\n\nEn résumé, pour protéger votre idée \"GreenBox\", vous devez déposer une marque si vous avez un nom ou un logo, protéger votre code par le droit d'auteur et votre invention par un brevet si vous en avez une. Enfin, réservé le nom de domaine auprès d'un bureau d'enregistrement.",
+      "alerte": "Information générale, pas un conseil juridique : à faire valider par un juriste ou un avocat.",
+      "sources": [
+        "fiche propriete intellectuelle",
+        "fiche propriete intellectuelle",
+        "fiche statuts juridiques"
+      ],
+      "date": "13/12 13:42",
+      "lus": [
+        "Technologies recommandées"
+      ]
+    },
+    "rgpd": {
+      "agent": "Juriste",
+      "question": "Quelles règles RGPD et quels contrats prévoir pour mon projet ?",
+      "sous_agent": "Contrats et RGPD",
+      "texte": "Pour votre projet GreenBox, voici une checklist des règles RGPD et des contrats à prévoir :\n\nRGPD :\n- Un pacte d'engagement simple pour les membres de l'équipe, pour respecter les obligations de base du RGPD, même si vous n'avez pas encore de données personnelles à traiter à grande échelle. [Commitments Agreement, exemple d'accord d'engagement].\n- Si votre boîtier IoT collecte des données personnelles (par exemple, le nom et l'adresse e-mail des utilisateurs pour les notifications), vous devez :\n  - Être conscient des obligations du RGPD dès le début de votre projet.\n  - Prévoir un délégué à la protection des données (DPO) si vous traitez plus de 250 données personnelles. Sinon, un responsable de la protection des données suffit.\n- Respecter les recommandations spécifiques de la CNIL concernant l'intelligence artificielle entraînée sur des données personnelles, si vous envisagez d'utiliser des algorithmes d'apprentissage sur vos données.\n\nAccords entre associés :\n- Aucun accord spécifique n'est nécessaire pour un projet d'étude de 3 mois et un budget de 300 €, surtout si vous n'avez pas de co-équipiers. Mais il est bon de prévoir un accord d'engagement simple pour les membres de l'équipe, comme mentionné ci-dessus.",
+      "alerte": "Information générale, pas un conseil juridique : à faire valider par un juriste ou un avocat.",
+      "sources": [
+        "fiche rgpd",
+        "fiche accord associes",
+        "fiche rgpd"
+      ],
+      "date": "13/12 13:42",
+      "lus": [
+        "Technologies recommandées"
+      ]
+    }
+  },
+  "bilans": {
+    "Ingénieur technique": "- **Décision :** L'idéale avance pour le projet GreenBox, notre équipe est capable de développer un projet IoT fonctionnel dans le délai de 3 mois en utilisant l'Arduino Uno et l'ESP32-C2 comme plateforme, avec un prototype minimum viable (MVP) pour…\n- **Attention :** Il est important de noter que l'Arduino Uno est une plateforme populaire pour les projets d'électronique et IoT, connue pour sa simplicité et sa robustesse.",
+    "Marketing": "- **Décision :** Les sous-agents ont bien établi un état de recherche approfondi sur la cible, en identifiant leur âge, leur situation et leurs habitudes, ainsi que leur intérêt pour un boîtier IoT pour surveiller l'humidité des plantes.\n- **Attention :** Il est essentiel de préciser que la phase de concurrence est encore en cours, car il est important de ne pas sous-estimer les concurrents indirects.",
+    "Comptable": "- **Décision :** Le service Finances a bien établi un budget prévisionnel de 3 lignes pour le \"GreenBox\" :\n- **Attention :** Il est essentiel de calculer le seuil de rentabilité du projet GreenBox pour évaluer sa viabilité financière.",
+    "Juriste": "- **Décision :** Le service Juridique a sélectionné le statut de micro-entreprise (F37366) pour le projet \"GreenBox\", protégé une marque et prévu les contrats et règles RGPD nécessaires.\n- **Attention :** Il est essential de poursuivre les étapes juridiques pour protéger légalement l'idée de \"GreenBox\" et respecter les obligations du RGPD, afin d'assurer la légalité et la sécurité de l'équipe et du projet."
+  },
+  "synthese": "**Verdict :** Faisable avec réserves\n\n1. Formation des étudiants en électronique (Ingénieur technique)\n2. Recherche de solutions existantes (Marketing)\n3. Choix de l'Arduino Uno et de l'ESP32-C2 (Ingénieur technique)\n4. Définition du MVP (Ingénieur technique)\n5. Création d'un état de recherche détaillé sur la cible (Marketing)",
+  "journal": [
+    {
+      "heure": "13/12 13:39",
+      "qui": "Chef de projet",
+      "quoi": "lance l'équipe sur le projet"
+    },
+    {
+      "heure": "13/12 13:39",
+      "qui": "Chef de projet",
+      "quoi": "confie le service Technique à Ingénieur technique"
+    },
+    {
+      "heure": "13/12 13:39",
+      "qui": "Ingénieur technique",
+      "quoi": "confie « Faisabilité » au sous-agent Faisabilité"
+    },
+    {
+      "heure": "13/12 13:39",
+      "qui": "Ingénieur technique",
+      "quoi": "a répondu (Faisabilité, 11 s)"
+    },
+    {
+      "heure": "13/12 13:39",
+      "qui": "Ingénieur technique",
+      "quoi": "confie « Technologies recommandées » au sous-agent Choix des technologies"
+    },
+    {
+      "heure": "13/12 13:39",
+      "qui": "Ingénieur technique",
+      "quoi": "a répondu (Choix des technologies, 11 s)"
+    },
+    {
+      "heure": "13/12 13:39",
+      "qui": "Ingénieur technique",
+      "quoi": "confie « Prototype (MVP) » au sous-agent Prototype (MVP)"
+    },
+    {
+      "heure": "13/12 13:39",
+      "qui": "Ingénieur technique",
+      "quoi": "a répondu (Prototype (MVP), 12 s)"
+    },
+    {
+      "heure": "13/12 13:39",
+      "qui": "Ingénieur technique",
+      "quoi": "remet le bilan du service Technique au Chef de projet"
+    },
+    {
+      "heure": "13/12 13:39",
+      "qui": "Chef de projet",
+      "quoi": "confie « Cadrage » au sous-agent Cadrage"
+    },
+    {
+      "heure": "13/12 13:40",
+      "qui": "Chef de projet",
+      "quoi": "a répondu (Cadrage, 10 s)"
+    },
+    {
+      "heure": "13/12 13:40",
+      "qui": "Chef de projet",
+      "quoi": "confie « Méthode de travail » au sous-agent Méthode de travail"
+    },
+    {
+      "heure": "13/12 13:40",
+      "qui": "Chef de projet",
+      "quoi": "a répondu (Méthode de travail, 11 s)"
+    },
+    {
+      "heure": "13/12 13:40",
+      "qui": "Chef de projet",
+      "quoi": "confie « Planning » au sous-agent Planning et jalons"
+    },
+    {
+      "heure": "13/12 13:40",
+      "qui": "Chef de projet",
+      "quoi": "a répondu (Planning et jalons, 6 s)"
+    },
+    {
+      "heure": "13/12 13:40",
+      "qui": "Chef de projet",
+      "quoi": "confie « Risques » au sous-agent Risques"
+    },
+    {
+      "heure": "13/12 13:40",
+      "qui": "Chef de projet",
+      "quoi": "a répondu (Risques, 13 s)"
+    },
+    {
+      "heure": "13/12 13:40",
+      "qui": "Chef de projet",
+      "quoi": "confie le service Marché à Marketing"
+    },
+    {
+      "heure": "13/12 13:40",
+      "qui": "Marketing",
+      "quoi": "confie « Marché et clients » au sous-agent Étude de marché"
+    },
+    {
+      "heure": "13/12 13:40",
+      "qui": "Marketing",
+      "quoi": "a répondu (Étude de marché, 9 s)"
+    },
+    {
+      "heure": "13/12 13:40",
+      "qui": "Marketing",
+      "quoi": "confie « Concurrents » au sous-agent Concurrence"
+    },
+    {
+      "heure": "13/12 13:41",
+      "qui": "Marketing",
+      "quoi": "a répondu (Concurrence, 11 s)"
+    },
+    {
+      "heure": "13/12 13:41",
+      "qui": "Marketing",
+      "quoi": "confie « Pitch » au sous-agent Pitch"
+    },
+    {
+      "heure": "13/12 13:41",
+      "qui": "Marketing",
+      "quoi": "a répondu (Pitch, 12 s)"
+    },
+    {
+      "heure": "13/12 13:41",
+      "qui": "Marketing",
+      "quoi": "remet le bilan du service Marché au Chef de projet"
+    },
+    {
+      "heure": "13/12 13:41",
+      "qui": "Chef de projet",
+      "quoi": "confie le service Finances à Comptable"
+    },
+    {
+      "heure": "13/12 13:41",
+      "qui": "Comptable",
+      "quoi": "confie « Budget » au sous-agent Budget prévisionnel"
+    },
+    {
+      "heure": "13/12 13:41",
+      "qui": "Comptable",
+      "quoi": "a répondu (Budget prévisionnel, 11 s)"
+    },
+    {
+      "heure": "13/12 13:41",
+      "qui": "Comptable",
+      "quoi": "confie « Financements » au sous-agent Financements"
+    },
+    {
+      "heure": "13/12 13:41",
+      "qui": "Comptable",
+      "quoi": "a répondu (Financements, 13 s)"
+    },
+    {
+      "heure": "13/12 13:41",
+      "qui": "Comptable",
+      "quoi": "confie « Rentabilité » au sous-agent Rentabilité"
+    },
+    {
+      "heure": "13/12 13:41",
+      "qui": "Comptable",
+      "quoi": "a répondu (Rentabilité, 8 s)"
+    },
+    {
+      "heure": "13/12 13:41",
+      "qui": "Comptable",
+      "quoi": "remet le bilan du service Finances au Chef de projet"
+    },
+    {
+      "heure": "13/12 13:41",
+      "qui": "Chef de projet",
+      "quoi": "confie le service Juridique à Juriste"
+    },
+    {
+      "heure": "13/12 13:41",
+      "qui": "Juriste",
+      "quoi": "confie « Statut juridique » au sous-agent Statut juridique"
+    },
+    {
+      "heure": "13/12 13:42",
+      "qui": "Juriste",
+      "quoi": "a répondu (Statut juridique, 9 s)"
+    },
+    {
+      "heure": "13/12 13:42",
+      "qui": "Juriste",
+      "quoi": "confie « Protéger l'idée » au sous-agent Propriété intellectuelle"
+    },
+    {
+      "heure": "13/12 13:42",
+      "qui": "Juriste",
+      "quoi": "a répondu (Propriété intellectuelle, 13 s)"
+    },
+    {
+      "heure": "13/12 13:42",
+      "qui": "Juriste",
+      "quoi": "confie « RGPD et contrats » au sous-agent Contrats et RGPD"
+    },
+    {
+      "heure": "13/12 13:42",
+      "qui": "Juriste",
+      "quoi": "a répondu (Contrats et RGPD, 10 s)"
+    },
+    {
+      "heure": "13/12 13:42",
+      "qui": "Juriste",
+      "quoi": "remet le bilan du service Juridique au Chef de projet"
+    },
+    {
+      "heure": "13/12 13:42",
+      "qui": "Chef de projet",
+      "quoi": "a écrit la synthèse"
+    }
+  ],
+  "maj": "13/12/2026 13:42"
+}

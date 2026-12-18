@@ -1,0 +1,3761 @@
+"""Interface de Mêtis : une équipe d'agents IA qui aide un étudiant ingénieur à lancer son projet.
+
+Lancer : streamlit run app_agents.py
+
+Cinq pages, dans l'ordre du parcours :
+- Accueil : ce que fait Mêtis, en 3 étapes, et les 5 agents de l'équipe.
+- 1. Mon projet : Mêtis retient le projet (mémoire) et tous les agents s'en servent.
+- 2. Le bureau : le Chef de projet confie chaque service à un sous-chef (Ingénieur, Marketing,
+  Comptable, Juriste), qui répartit les sous-tâches entre ses sous-agents et remet un bilan ;
+  le Chef écrit la synthèse. Tout se voit en direct.
+- Plan du projet : le résultat, rangé par service. Export à imprimer en PDF.
+- 3. Questions : on pose une question, le bon agent répond pour CE projet.
+"""
+
+from __future__ import annotations
+
+import base64
+import html
+import json
+import re
+import time
+from datetime import date
+from pathlib import Path
+
+import streamlit as st
+from aipm import (
+    agenda,
+    comptes,
+    config,
+    description,
+    documents,
+    fiabilite,
+    gestion,
+    jira,
+    langue,
+    memoire,
+    rapport,
+    skills,
+    slack,
+)
+from aipm.agents.chef_projet import (
+    agents_disponibles,
+    aiguiller,
+    bilan_service,
+    missions,
+    reponse_hors_sujet,
+    synthese,
+)
+from aipm.feedback import save_feedback
+from aipm.llm import HermesIndisponible, modeles_installes, prechauffer
+from aipm.outils import calculer
+from aipm.tableau import (
+    CASES,
+    PAR_CLE,
+    SERVICES,
+    avancement,
+    case_pour,
+    cases_actives,
+    export_html,
+    export_pdf,
+    tableau_actif,
+    tache_active,
+    travail_des_autres,
+)
+
+LOGOS = Path(__file__).parent / "assets"
+PREFERENCES = Path(__file__).parent / "data" / "preferences.json"
+
+
+def preferences() -> dict:
+    """Choix gardés pour les prochaines ouvertures : thème et langue (data/preferences.json)."""
+    try:
+        return json.loads(PREFERENCES.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def garder_preference(cle: str, valeur: str) -> None:
+    PREFERENCES.parent.mkdir(parents=True, exist_ok=True)
+    PREFERENCES.write_text(
+        json.dumps({**preferences(), cle: valeur}, ensure_ascii=False), encoding="utf-8"
+    )
+
+
+# Langue : français ou anglais (aipm/langue.py traduit tout ce que Streamlit affiche)
+langue.installer(st)
+if st.session_state.get("langue") not in langue.LANGUES:
+    st.session_state.langue = preferences().get("langue", "fr")
+langue.choisir(st.session_state.langue)
+_ = langue.traduire
+st.set_page_config(
+    page_title=_("Mêtis – l'équipe d'agents"),
+    page_icon=str(LOGOS / "logo_icone.svg"),
+    layout="wide",
+)
+
+# Chaque agent a des initiales et une couleur : on voit tout de suite qui parle, sans emoji.
+STYLE = {
+    "Chef de projet": ("CP", "#7aa2ff"),
+    "Ingénieur technique": ("IT", "#38bdf8"),
+    "Marketing": ("MK", "#f472b6"),
+    "Comptable": ("CO", "#34d399"),
+    "Juriste": ("JU", "#c4a5ff"),
+    "Équipe Mêtis": ("Mê", "#94a3b8"),
+}
+ROLES = {
+    "Chef de projet": "Chef d'orchestre : lit ta demande, confie les missions et rassemble le travail "
+    "en prochaines étapes.",
+    "Ingénieur technique": "Vérifie la faisabilité, choisit les technologies et définit le prototype.",
+    "Marketing": "Étudie le marché, la cible et les concurrents, prépare le pitch.",
+    "Comptable": "Estime le budget, cherche des financements, calcule la rentabilité.",
+    "Juriste": "Choisit le statut, protège l'idée, vérifie le RGPD et les contrats.",
+}
+# Les onglets du plan : un domaine = un agent
+DOMAINES = [
+    ("Organisation", "Chef de projet"),
+    ("Technique", "Ingénieur technique"),
+    ("Marché", "Marketing"),
+    ("Finances", "Comptable"),
+    ("Juridique", "Juriste"),
+]
+
+QUESTIONS = {
+    "Chef de projet": "Comment faire le planning de mon projet sur 3 mois ?",
+    "Ingénieur technique": "Est-ce faisable de faire une appli mobile de covoiturage à 4 étudiants en 3 mois ?",
+    "Marketing": "Comment savoir si des clients veulent vraiment mon produit ?",
+    "Comptable": "Combien coûte une appli la première année ?",
+    "Juriste": "Quel statut juridique choisir pour lancer ma petite entreprise ?",
+}
+QUESTIONS_PROJET = {
+    "Chef de projet": "Quels risques peuvent faire échouer {nom} ?",
+    "Ingénieur technique": "Quelles technologies choisir pour {nom} ?",
+    "Marketing": "Qui sont les concurrents de {nom} ?",
+    "Comptable": "Comment financer {nom} ?",
+    "Juriste": "Comment protéger l'idée de {nom} ?",
+}
+
+# ------------------------------------------------------------------ thèmes de couleur
+# Chaque thème règle les couleurs de Streamlit (fond, texte, boutons) et celles de nos propres
+# blocs (variables CSS --aipm-…). Le choix est gardé dans data/preferences.json.
+# Couleurs des agents : même clarté et même saturation pour les 5, pour qu'aucune ne crie plus fort
+# que les autres. Tons pastel sur fond sombre, tons moyens et un peu grisés sur fond clair.
+_AGENTS_SOMBRE = {
+    "Chef de projet": "#8fadeb",
+    "Ingénieur technique": "#73bcd6",
+    "Marketing": "#e39ab9",
+    "Comptable": "#7cc6a2",
+    "Juriste": "#b6a4e6",
+    "Équipe Mêtis": "#9aa3b2",
+}
+_AGENTS_CLAIR = {
+    "Chef de projet": "#3f62c2",
+    "Ingénieur technique": "#23799c",
+    "Marketing": "#b04a78",
+    "Comptable": "#2f7e5d",
+    "Juriste": "#7155bd",
+    "Équipe Mêtis": "#667085",
+}
+_AGENTS_CREME = {
+    "Chef de projet": "#46609f",
+    "Ingénieur technique": "#2f7684",
+    "Marketing": "#a8546c",
+    "Comptable": "#4d7a4f",
+    "Juriste": "#775ca0",
+    "Équipe Mêtis": "#7a6f62",
+}
+
+
+def _theme(
+    detail,
+    logo,
+    agents,
+    base,
+    *,
+    fond,
+    carte,
+    barre,
+    texte,
+    accent,
+    accent2,
+    bord,
+    muted,
+    texte2,
+    sur_accent,
+    halo1,
+    halo2,
+    ok,
+    led,
+    eteint,
+    survol,
+    ombre,
+):
+    """Un thème complet à partir d'une palette : couleurs Streamlit + variables CSS --aipm-…"""
+    sombre = base == "dark"
+    return {
+        "detail": detail,
+        "logo": logo,
+        "agents": agents,
+        "streamlit": {
+            "base": base,
+            "primaryColor": accent,
+            "backgroundColor": fond,
+            "secondaryBackgroundColor": carte,
+            "textColor": texte,
+            "borderColor": bord,
+            "linkColor": accent,
+            "sidebar.backgroundColor": barre,
+            "sidebar.secondaryBackgroundColor": carte,
+            "sidebar.borderColor": bord,
+        },
+        "css": {
+            "muted": muted,
+            "texte2": texte2,
+            "bord": bord,
+            "carte": carte,
+            "survol": survol,
+            "accent": accent,
+            "salle": barre,
+            "bord2": bord,
+            "bureau": carte,
+            "led": led,
+            "eteint": eteint,
+            "reunion": texte2,
+            "ok": ok,
+            "fort": texte,
+            "sur-accent": sur_accent,
+            "grad": f"linear-gradient(135deg, {accent} 0%, {accent2} 100%)",
+            "fond": (
+                f"radial-gradient(1100px 520px at 12% -8%, {halo1}, transparent 60%), "
+                f"radial-gradient(900px 480px at 100% 0%, {halo2}, transparent 55%)"
+            ),
+            "entete": fond + ("cc" if sombre else "d9"),
+            "ombre": ombre,
+        },
+    }
+
+
+_OMBRE_SOMBRE = "0 1px 0 rgba(255,255,255,.025) inset, 0 6px 18px rgba(0,0,0,.22)"
+_OMBRE_CLAIRE = "0 1px 2px rgba(16,24,40,.05), 0 6px 18px rgba(16,24,40,.07)"
+THEMES = {
+    "Sombre": _theme(
+        "Ardoise et bleu brume",
+        "logo.svg",
+        _AGENTS_SOMBRE,
+        "dark",
+        fond="#14171e",
+        carte="#1b1f28",
+        barre="#171a22",
+        texte="#e3e6ec",
+        accent="#8fadeb",
+        accent2="#a99de3",
+        bord="#2a2f3a",
+        muted="#9aa2b0",
+        texte2="#bcc3ce",
+        sur_accent="#14171e",
+        halo1="rgba(143,173,235,.08)",
+        halo2="rgba(169,157,227,.06)",
+        ok="#7cc6a2",
+        led="#3a404d",
+        eteint="#6c7380",
+        survol="#222836",
+        ombre=_OMBRE_SOMBRE,
+    ),
+    "Clair": _theme(
+        "Porcelaine, gris chaud, bleu ardoise",
+        "logo_clair.svg",
+        _AGENTS_CLAIR,
+        "light",
+        fond="#f6f5f2",
+        carte="#fdfcfa",
+        barre="#efede8",
+        texte="#26272b",
+        accent="#4a62c4",
+        accent2="#6670c6",
+        bord="#e2dfd8",
+        muted="#75736d",
+        texte2="#55534e",
+        sur_accent="#ffffff",
+        halo1="rgba(74,98,196,.04)",
+        halo2="rgba(180,160,120,.05)",
+        ok="#2f7e5d",
+        led="#d4d0c7",
+        eteint="#a6a299",
+        survol="#eef0f7",
+        ombre="0 1px 2px rgba(38,39,43,.04), 0 3px 10px rgba(38,39,43,.05)",
+    ),
+    "Crème": _theme(
+        "Lin et terre cuite douce",
+        "logo_creme.svg",
+        _AGENTS_CREME,
+        "light",
+        fond="#f7f1e6",
+        carte="#fcf8f1",
+        barre="#f0e8da",
+        texte="#3a2e24",
+        accent="#b0634a",
+        accent2="#c4955a",
+        bord="#e3d7c4",
+        muted="#85735f",
+        texte2="#64523f",
+        sur_accent="#fffaf3",
+        halo1="rgba(176,99,74,.06)",
+        halo2="rgba(196,149,90,.07)",
+        ok="#4d7a4f",
+        led="#d9ccb7",
+        eteint="#a8977f",
+        survol="#f5e9dc",
+        ombre="0 1px 2px rgba(60,40,20,.05), 0 4px 14px rgba(60,40,20,.06)",
+    ),
+    "Océan": _theme(
+        "Lagon de nuit, turquoise doux",
+        "logo_ocean.svg",
+        _AGENTS_SOMBRE,
+        "dark",
+        fond="#0f1c22",
+        carte="#15262d",
+        barre="#122127",
+        texte="#dfecee",
+        accent="#7fcfc2",
+        accent2="#80b6dc",
+        bord="#244049",
+        muted="#8fa9ae",
+        texte2="#b0c8cc",
+        sur_accent="#0f1c22",
+        halo1="rgba(127,207,194,.07)",
+        halo2="rgba(128,182,220,.06)",
+        ok="#7cc6a2",
+        led="#2f4d56",
+        eteint="#5f7c83",
+        survol="#1b313a",
+        ombre=_OMBRE_SOMBRE,
+    ),
+    "Forêt": _theme(
+        "Mousse et vert sauge",
+        "logo_foret.svg",
+        _AGENTS_SOMBRE,
+        "dark",
+        fond="#141a16",
+        carte="#1b231e",
+        barre="#171e1a",
+        texte="#e2e8e3",
+        accent="#8cc7a3",
+        accent2="#a9c78f",
+        bord="#2b372f",
+        muted="#96a59a",
+        texte2="#b8c4bb",
+        sur_accent="#141a16",
+        halo1="rgba(140,199,163,.06)",
+        halo2="rgba(169,199,143,.05)",
+        ok="#8cc7a3",
+        led="#354339",
+        eteint="#6c7c70",
+        survol="#212b24",
+        ombre=_OMBRE_SOMBRE,
+    ),
+    "Violet": _theme(
+        "Crépuscule lavande et rose poudré",
+        "logo_violet.svg",
+        _AGENTS_SOMBRE,
+        "dark",
+        fond="#18151f",
+        carte="#201c29",
+        barre="#1c1824",
+        texte="#e8e4f0",
+        accent="#b6a4e6",
+        accent2="#dea4c4",
+        bord="#322c40",
+        muted="#a39cb3",
+        texte2="#c6bfd4",
+        sur_accent="#18151f",
+        halo1="rgba(182,164,230,.08)",
+        halo2="rgba(222,164,196,.05)",
+        ok="#7cc6a2",
+        led="#413a52",
+        eteint="#776f88",
+        survol="#282233",
+        ombre=_OMBRE_SOMBRE,
+    ),
+    "Contraste": _theme(
+        "Blanc et noir, très lisible au projecteur",
+        "logo_clair.svg",
+        {
+            "Chef de projet": "#1f4fbf",
+            "Ingénieur technique": "#0b6688",
+            "Marketing": "#a3245c",
+            "Comptable": "#17704a",
+            "Juriste": "#5b34b0",
+            "Équipe Mêtis": "#3b4250",
+        },
+        "light",
+        fond="#ffffff",
+        carte="#ffffff",
+        barre="#f2f3f5",
+        texte="#111418",
+        accent="#1f4fbf",
+        accent2="#1f4fbf",
+        bord="#8a919c",
+        muted="#3b4250",
+        texte2="#252a33",
+        sur_accent="#ffffff",
+        halo1="transparent",
+        halo2="transparent",
+        ok="#17704a",
+        led="#9aa1ab",
+        eteint="#4b5563",
+        survol="#edf2fc",
+        ombre="none",
+    ),
+}
+
+
+def theme_enregistre() -> str:
+    nom = preferences().get("theme", "Sombre")
+    return nom if nom in THEMES else "Sombre"
+
+
+def changer_theme() -> None:
+    """Le thème choisi est gardé pour les prochaines ouvertures de l'appli."""
+    if st.session_state.theme not in THEMES:  # un 2e clic sur le thème actif le désélectionne
+        st.session_state.theme = theme_enregistre()
+        return
+    garder_preference("theme", st.session_state.theme)
+
+
+if st.session_state.get("theme") not in THEMES:
+    st.session_state.theme = theme_enregistre()
+THEME = THEMES[st.session_state.theme]
+# Streamlit envoie ses couleurs à la page au début de chaque exécution : si elles ont changé,
+# on relance une fois pour que la page les reçoive.
+_a_changer = {k: v for k, v in THEME["streamlit"].items() if st.get_option(f"theme.{k}") != v}
+for _cle, _valeur in _a_changer.items():
+    st._config.set_option(f"theme.{_cle}", _valeur)
+if _a_changer:
+    st.rerun()
+for _agent, _couleur in THEME["agents"].items():
+    STYLE[_agent] = (STYLE[_agent][0], _couleur)
+
+st.markdown(
+    "<style>:root {" + "".join(f"--aipm-{k}:{v};" for k, v in THEME["css"].items()) + "}</style>",
+    unsafe_allow_html=True,
+)
+st.markdown(
+    """
+<style>
+.block-container {padding-top: 3.4rem; max-width: 1040px;}
+h1, h2, h3 {letter-spacing: -0.01em;}
+.aipm-muted {color:var(--aipm-muted); font-size:.9rem;}
+.aipm-etape {color:var(--aipm-muted); font-size:.8rem; text-transform:uppercase; letter-spacing:.08em; margin-bottom:-.4rem;}
+.aipm-badge {display:inline-flex; align-items:center; gap:.45rem; font-size:.85rem; font-weight:600;}
+.aipm-pt {width:.55rem; height:.55rem; border-radius:50%; display:inline-block;}
+.aipm-sous {color:var(--aipm-muted); font-weight:400;}
+.aipm-avatar {width:2.6rem; height:2.6rem; min-width:2.6rem; border-radius:50%; display:flex; align-items:center;
+              justify-content:center; font-weight:700; font-size:.9rem; border:1.5px solid;}
+.aipm-agent {display:flex; gap:.8rem; align-items:flex-start;}
+.aipm-nom {font-weight:600; font-size:1rem; margin-bottom:.1rem;}
+.aipm-role {font-size:.86rem; color:var(--aipm-texte2); line-height:1.35;}
+.aipm-tags {margin:.55rem 0 .2rem;}
+.aipm-tag {display:inline-block; border:1px solid var(--aipm-bord); border-radius:6px; padding:.05rem .45rem;
+           margin:.1rem .25rem .1rem 0; font-size:.76rem; color:var(--aipm-texte2);}
+.aipm-pas {border:1px solid var(--aipm-bord); border-radius:10px; padding:.8rem 1rem; height:100%; background:var(--aipm-carte);}
+.aipm-pas b {display:block; margin-bottom:.2rem;}
+[class*="st-key-pas_"] {position:relative; height:100%;}
+[class*="st-key-pas_"] .stElementContainer:has([data-testid="stPageLink"]) {position:absolute; inset:0 0 -1rem 0; z-index:2;
+    margin:0; width:100% !important; height:calc(100% + 1rem) !important;}
+[class*="st-key-pas_"] [data-testid="stPageLink"], [class*="st-key-pas_"] [data-testid="stPageLink"] div,
+[class*="st-key-pas_"] [data-testid="stPageLink"] a {width:100% !important; height:100% !important; max-width:none;
+    opacity:0; padding:0; margin:0;}
+[class*="st-key-pas_"] .aipm-pas {transition:border-color .15s, background .15s, transform .15s;}
+[class*="st-key-pas_"]:hover .aipm-pas {border-color:var(--aipm-accent); background:var(--aipm-survol); transform:translateY(-2px);}
+.aipm-aller {display:block; margin-top:.5rem; font-size:.8rem; font-weight:600; color:var(--aipm-accent); opacity:.65;}
+[class*="st-key-pas_"]:hover .aipm-aller {opacity:1;}
+.aipm-pas.ferme {opacity:.55;}
+[class*="st-key-pas_"]:hover .aipm-pas.ferme {transform:none; border-color:var(--aipm-bord); background:var(--aipm-carte);}
+.aipm-pres {border:1px solid var(--aipm-bord); border-radius:12px; padding:.9rem 1rem; background:var(--aipm-carte);
+  min-height:11.5rem; margin-bottom:1rem;}
+.aipm-pres b {display:block; margin:.3rem 0 .3rem; font-size:1.02rem;}
+.aipm-pres .aipm-muted {font-size:.9rem; line-height:1.45;}
+.aipm-pres .material-symbols-rounded {font-family:"Material Symbols Rounded"; font-size:1.7rem; line-height:1;
+  color:var(--aipm-accent);}
+.aipm-verdict {border:1px solid var(--c); border-left:6px solid var(--c); border-radius:12px; padding:.9rem 1.2rem;
+  background:var(--aipm-carte); margin:.4rem 0 1rem;}
+.aipm-verdict span {display:block; font-size:.78rem; letter-spacing:.06em; text-transform:uppercase; color:var(--aipm-muted);}
+.aipm-verdict b {font-size:1.5rem; color:var(--c);}
+/* Menu latéral : les étapes pas encore ouvertes restent grisées */
+.st-key-sb_menu [data-testid="stPageLink"] a {border-radius:8px; padding:.2rem .5rem;}
+/* Assistant flottant en bas à droite, sur toutes les pages */
+.st-key-chatbot_bouton {position:fixed; bottom:1.3rem; right:1.6rem; z-index:999990; width:auto !important;}
+.st-key-chatbot_bouton button {border-radius:999px; padding:.55rem 1.15rem; box-shadow:0 6px 22px rgba(0,0,0,.28);}
+.st-key-chatbot_panneau {position:fixed; bottom:4.6rem; right:1.6rem; z-index:999989;
+  width:min(470px, calc(100vw - 2rem)) !important; max-height:calc(100vh - 7rem); overflow-y:auto;
+  background:var(--aipm-carte); border:1px solid var(--aipm-bord); border-radius:16px; padding:.9rem 1rem 1rem;
+  box-shadow:0 14px 44px rgba(0,0,0,.35);}
+.st-key-chatbot_panneau [data-testid="stChatMessage"] {padding:.5rem .4rem;}
+.aipm-num {color:var(--aipm-accent); font-weight:700; font-size:.8rem; letter-spacing:.06em;}
+.aipm-journal {font-size:.84rem; color:var(--aipm-texte2); margin:.15rem 0;}
+div[data-testid="stButton"] button p {text-align:left;}
+.aipm-sb-titre {font-size:.72rem; letter-spacing:.09em; text-transform:uppercase; color:var(--aipm-muted); margin:1rem 0 .35rem;}
+.aipm-sb-etat {display:flex; align-items:center; gap:.4rem; font-size:.74rem; color:var(--aipm-muted); margin:-.55rem 0 .45rem .2rem;}
+.aipm-sb-petits {gap:.18rem; flex-wrap:wrap; margin-top:-.35rem;}
+.aipm-sb-petits span {margin-left:.3rem;}
+.aipm-hibou-petit {transition:transform .2s;}
+.aipm-hibou-petit:hover {transform:translateY(-3px) scale(1.25);}
+.aipm-sb-hibou img {display:block; transition:transform .3s;}
+.aipm-sb-hibou:hover img {transform:rotate(-10deg) scale(1.1);}
+.aipm-hibou-petit.coupee {filter:grayscale(1);}
+.aipm-sb-sous {display:flex; align-items:center; gap:.5rem; font-size:.85rem; margin:.2rem 0;}
+.aipm-sb-sous span:nth-child(2) {flex:1;}
+.aipm-badge > span:nth-child(2) {white-space:nowrap;}
+.aipm-badge {align-items:baseline;}
+/* --- finitions des thèmes : halo de fond, bandeau translucide, cartes, boutons */
+.stApp {background-image: var(--aipm-fond); background-attachment: fixed;}
+header[data-testid="stHeader"] {background: var(--aipm-entete); backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--aipm-bord);}
+section[data-testid="stSidebar"] {border-right: 1px solid var(--aipm-bord);}
+.block-container h1 {background: var(--aipm-grad); -webkit-background-clip: text; background-clip: text;
+    color: transparent; padding-bottom: .1rem;}
+div[data-testid="stVerticalBlockBorderWrapper"], .aipm-pas {box-shadow: var(--aipm-ombre);}
+div[data-testid="stVerticalBlockBorderWrapper"]:has(> div > div > [data-testid="stVerticalBlock"]) {background: var(--aipm-carte);}
+button[data-testid="stBaseButton-primary"], button[data-testid="stBaseButton-primaryFormSubmit"] {
+    background-image: var(--aipm-grad); color: var(--aipm-sur-accent); border: none; font-weight: 600;
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--aipm-accent) 30%, transparent);
+    transition: transform .12s, box-shadow .12s, filter .12s;}
+button[data-testid="stBaseButton-primary"] p, button[data-testid="stBaseButton-primaryFormSubmit"] p {color: var(--aipm-sur-accent);}
+button[data-testid="stBaseButton-primary"]:hover, button[data-testid="stBaseButton-primaryFormSubmit"]:hover {
+    transform: translateY(-1px); filter: brightness(1.06); color: var(--aipm-sur-accent);
+    box-shadow: 0 6px 20px color-mix(in srgb, var(--aipm-accent) 40%, transparent);}
+button[data-testid="stBaseButton-secondary"], button[data-testid="stBaseButton-secondaryFormSubmit"] {
+    transition: border-color .12s, transform .12s, background .12s;}
+button[data-testid="stBaseButton-secondary"]:hover {transform: translateY(-1px); background: var(--aipm-survol);}
+[data-testid="stMetric"] {background: var(--aipm-carte); border: 1px solid var(--aipm-bord); border-radius: .8rem;
+    padding: .7rem .9rem; box-shadow: var(--aipm-ombre);}
+[data-testid="stProgress"] [role="progressbar"] > div > div > div {background-image: var(--aipm-grad);}
+</style>
+""",
+    unsafe_allow_html=True,
+)
+
+EMOJI = re.compile("[\U0001f000-\U0001faff☀-➿⬀-⯿️]+\\s*")
+
+
+def propre(texte: str) -> str:
+    """Hermes écrit parfois « <br> » dans les tableaux : on le remplace par un séparateur lisible."""
+    return re.sub(r"\s*<br\s*/?>\s*", " · ", texte, flags=re.IGNORECASE)
+
+
+def sans_emoji(texte: str) -> str:
+    return EMOJI.sub("", texte).strip()
+
+
+@st.cache_resource(show_spinner="Chargement du modèle Hermes…")
+def modele_pret() -> bool:
+    """Charge Hermes une seule fois au lancement : la première question n'attend plus."""
+    return prechauffer()
+
+
+# ------------------------------------------------------------------ éléments réutilisés
+def badge(nom: str, detail: str = "") -> str:
+    _, couleur = STYLE.get(nom, ("", "#94a3b8"))
+    sous = f'<span class="aipm-sous">· {detail}</span>' if detail else ""
+    return (
+        f'<span class="aipm-badge"><span class="aipm-pt" style="background:{couleur}"></span>'
+        f'<span style="color:{couleur}">{nom}</span>{sous}</span>'
+    )
+
+
+def entete(nom: str, detail: str = "") -> None:
+    st.markdown(badge(nom, detail), unsafe_allow_html=True)
+
+
+def mes_projets(zone=st) -> None:
+    """Liste « Mes projets » : chaque projet garde son plan ; on passe de l'un à l'autre en un clic."""
+    noms = {d["id"]: d["nom"] for d in memoire.lister()}
+    ouvert = memoire.actif()
+    st.session_state.projet_choisi = ouvert if ouvert in noms else NOUVEAU
+    zone.selectbox(
+        "Mes projets",
+        list(noms) + [NOUVEAU],
+        key="projet_choisi",
+        on_change=changer_projet,
+        format_func=lambda i: "+ Nouveau projet" if i == NOUVEAU else noms[i],
+        help="Chaque projet garde son plan et son journal. Passe de l'un à l'autre sans rien perdre.",
+    )
+
+
+def etape(numero: int, titre: str) -> None:
+    gauche, droite = st.columns([3, 1], vertical_alignment="bottom")
+    gauche.markdown(f'<div class="aipm-etape">Étape {numero} sur 3</div>', unsafe_allow_html=True)
+    gauche.title(titre)
+    mes_projets(droite)
+
+
+def agents_en_gras(texte: str) -> str:
+    """« (Marketing) » ou « [Marketing] » écrit par Hermes -> « **Marketing** »."""
+    alias = {
+        "chef de projet": "Chef de projet",
+        "ingénieur technique": "Ingénieur technique",
+        "ingénieur": "Ingénieur technique",
+        "technique": "Ingénieur technique",
+        "marketing": "Marketing",
+        "comptable": "Comptable",
+        "finance": "Comptable",
+        "juriste": "Juriste",
+        "juridique": "Juriste",
+    }
+
+    def remplacer(m: re.Match) -> str:
+        nom = alias.get(m.group(1).strip().lower())
+        return f"— **{nom}**" if nom else m.group(0)
+
+    return re.sub(r"[\[(]([^\[\]()]{4,25})[\])]", remplacer, texte)
+
+
+def telecharger_plan(mem: dict, nom: str) -> None:
+    """Plan en PDF (imprimé par Edge, ~2 s, à la demande) ; en HTML si Edge est introuvable."""
+    fichier = f"plan_{nom or 'projet'}".replace(" ", "_")
+    cle = (memoire.actif(), mem.get("maj"))
+    pret = st.session_state.get("pdf_plan")
+    if pret and pret[0] == cle:
+        st.download_button(
+            "Enregistrer le PDF",
+            pret[1],
+            file_name=fichier + ".pdf",
+            mime="application/pdf",
+            icon=":material/download:",
+            use_container_width=True,
+            type="primary",
+        )
+    elif st.button(
+        "Plan en PDF",
+        icon=":material/picture_as_pdf:",
+        use_container_width=True,
+        help="Le plan complet avec les liens des sources officielles, prêt à remettre au jury.",
+    ):
+        with st.spinner("Préparation du PDF…"):
+            pdf = export_pdf(mem)
+        if pdf:
+            st.session_state.pdf_plan = (cle, pdf)
+            st.rerun()
+        st.download_button(
+            "Télécharger en HTML",
+            export_html(mem),
+            file_name=fichier + ".html",
+            mime="text/html",
+            icon=":material/download:",
+            use_container_width=True,
+            help="PDF impossible ici : ouvre ce fichier, puis Imprimer → Enregistrer en PDF.",
+        )
+
+
+def bouton_word(mem: dict, nom: str, **options) -> None:
+    """Rapport Word modifiable (python-docx, repris de PMA_Project) : fiche, plan, Gantt, risques."""
+    st.download_button(
+        "Rapport Word",
+        rapport.export_docx(mem),
+        icon=":material/description:",
+        file_name=f"rapport_{nom or 'projet'}.docx".replace(" ", "_"),
+        use_container_width=True,
+        mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        help="Fiche, synthèse, travail de chaque service, Gantt et risques, à modifier dans Word.",
+        **options,
+    )
+
+
+def journal(mem: dict, n: int) -> None:
+    for e in reversed(mem["journal"][-n:]):
+        quoi = sans_emoji(e["quoi"])
+        st.markdown(
+            f'<div class="aipm-journal"><span class="aipm-sous">{e["heure"]}</span> · '
+            f"<b>{sans_emoji(e['qui'])}</b> {quoi}</div>",
+            unsafe_allow_html=True,
+        )
+
+
+def contexte_question(mem: dict) -> str:
+    """Ce que les agents doivent savoir : le projet, et la question précédente (pour « et pour le budget ? »)."""
+    morceaux = []
+    if resume := memoire.resume_projet(mem):
+        morceaux.append("Projet de l'utilisateur : " + resume)
+    if st.session_state.get("messages"):
+        morceaux.append("Question précédente : " + st.session_state.messages[-1]["question"])
+    return "\n".join(morceaux)
+
+
+def lancer_agent(
+    agent,
+    question: str,
+    contexte: str,
+    mem: dict,
+    sous_agent: str | None = None,
+    verifier: bool = True,
+    originale: str | None = None,
+) -> dict:
+    """Fait répondre un agent en direct, range sa réponse dans le plan et le journal."""
+    zone = st.empty()
+    zone.caption("L'agent cherche dans ses documents…")
+    debut = time.time()
+    r = agent.repondre(
+        question,
+        au_fil=lambda texte, z=zone: z.markdown(texte + " ▌"),
+        contexte=contexte,
+        sous_agent=sous_agent,
+        verifier=verifier,
+        originale=originale,
+    )
+    r["duree"] = time.time() - debut
+    r["question_posee"], r["contexte"] = question, contexte  # pour garder la réponse si 👍
+    zone.empty()
+    if cle := case_pour(agent.nom, r["sous_agent"]):
+        memoire.remplir_case(mem, r, question, cle)
+    if r.get("refus"):
+        memoire.noter(
+            mem,
+            agent.nom,
+            f"refuse de répondre : sources trop faibles "
+            f"(confiance {round(r['confiance'] * 100)} %)",
+        )
+        return r
+    memoire.noter(mem, agent.nom, f"a répondu ({r['sous_agent']}, {r['duree']:.0f} s)")
+    return r
+
+
+def afficher_reponse(idx: int, r: dict, question: str) -> None:
+    with st.container(border=True):
+        entete(r["agent"], r["sous_agent"])
+        if r.get("hors_ligne"):
+            st.info(
+                "Hermes ne répond pas : voici les extraits trouvés. Lance l'application Ollama."
+            )
+        if r.get("valide"):
+            st.caption(
+                f"Réponse validée par l'équipe (👍 le {r['valide']}) : réutilisée telle quelle."
+            )
+        if r.get("refus"):
+            st.info(r["texte"], icon=":material/help:")
+        else:
+            st.markdown(propre(r["texte"]))
+        if r["alerte"]:
+            st.warning(r["alerte"])
+        bas = st.columns([2, 3, 2], vertical_alignment="center")
+        if r["sources"] and not r.get("refus"):
+            with bas[0].popover(f"Sources ({len(r['sources'])})", icon=":material/menu_book:"):
+                for i, h in enumerate(r["sources"], 1):
+                    liens = h.chunk.get("liens") or []
+                    st.markdown(
+                        f"**[S{i}] {h.chunk['titre']}**  \n"
+                        + (
+                            "  \n".join(f"[{l['titre']}]({l['url']})" for l in liens)
+                            if liens
+                            else "Importé par ton équipe"
+                            if h.chunk.get("type") == "projet"
+                            else "Fiche Mêtis, sans page officielle"
+                        )
+                    )
+                    st.caption(h.chunk["texte"][:280] + "…")
+        infos = []
+        if (libelle := fiabilite.niveau(r.get("confiance"))[0]) and not r.get("calcul"):
+            infos.append(f":{fiabilite.niveau(r['confiance'])[1]}-badge[{_(libelle)}]")
+        if r.get("duree"):
+            infos.append(_(f"Répondu en {r['duree']:.0f} s · Utile ?"))
+        if infos:
+            bas[1].markdown(
+                " ".join(infos),
+                help="Confiance : part de ta question couverte par les documents "
+                f"trouvés. Sous {round(fiabilite.SEUIL * 100)} %, Mêtis préfère ne pas répondre.",
+            )
+        if r.get("glossaire"):
+            with st.expander(f"Glossaire ECE ({len(r['glossaire'])})", icon=":material/menu_book:"):
+                for g in r["glossaire"]:
+                    st.markdown(
+                        f"**{g['terme']}** : {g['definition']}"
+                        + (
+                            f"  \nModèle de l'école : *{g['modele_ece']}*"
+                            if g["modele_ece"]
+                            else ""
+                        )
+                    )
+        cle = f"avis_{idx}_{r['agent']}"
+        if st.session_state.get(f"{cle}_envoye"):
+            bas[2].caption("Merci pour ton avis.")
+            return
+        with bas[2]:
+            avis = st.feedback("thumbs", key=cle)
+        if avis is not None:
+            valeur = "utile" if avis == 1 else "pas_utile"
+            save_feedback(
+                question,
+                r["texte"],
+                valeur,
+                "",
+                "Porteur de projet",
+                r["agent"],
+                [h.chunk["source"] for h in r["sources"]],
+                "hermes",
+            )
+            # Skills : 👍 garde la réponse pour la réutiliser, 👎 la retire (pas pour un calcul, déjà exact)
+            if not r.get("calcul") and not r.get("hors_ligne") and r.get("question_posee"):
+                if avis == 1:
+                    skills.valider(
+                        r["question_posee"], r["agent"], r["sous_agent"], r["texte"], r["contexte"]
+                    )
+                else:
+                    skills.rejeter(r["question_posee"], r["agent"], r["sous_agent"], r["contexte"])
+            st.session_state[f"{cle}_envoye"] = True
+            st.rerun()
+
+
+def oublier_ecran() -> None:
+    """Change de projet : on vide la discussion et le formulaire affichés."""
+    st.session_state.messages = []
+    st.session_state.brouillon_projet, st.session_state.chat_projet = {}, []
+    st.session_state.chat_projet_multiples = {}
+    for cle in [c for c in st.session_state if str(c).startswith("f_")]:
+        del st.session_state[cle]
+
+
+def changer_projet() -> None:
+    """Liste « Mes projets » de la barre latérale."""
+    choix = st.session_state.projet_choisi
+    if choix == NOUVEAU:
+        memoire.nouveau()
+        st.session_state.aller_page = "cahier"
+    else:
+        memoire.ouvrir(choix)
+    oublier_ecran()
+
+
+# Scénario de démo pour le jury : chaque question montre une capacité de Mêtis. Les réponses d'Hermes
+# sont gardées sur le disque (aipm/cache.py) : si Ollama plante, la démo continue avec elles.
+DEMO = [
+    (
+        "jveu lancer mon truc jsuis seul jfais comment pr la paperasse",
+        "L'agent d'accueil déchiffre un message mal écrit et le confie au Juriste",
+    ),
+    (
+        "Si je fais 2 000 € de prestations, combien de cotisations ?",
+        "Calcul exact fait par le code, avec le taux officiel 2026 et son lien",
+    ),
+    (
+        "On a choisi la micro-entreprise. Je vais facturer 40 000 € de prestations, dois-je facturer la TVA ?",
+        "Mémoire (la décision est retenue) et seuils officiels de TVA",
+    ),
+    ("Comment protéger le nom GreenBox ?", "Tarifs INPI cités avec la page officielle"),
+    (
+        "Mon boîtier coûte 30 € à fabriquer, à quel prix le vendre avec une marge de 40 % ?",
+        "Prix de vente : les deux façons de compter la marge",
+    ),
+    (
+        "Fais-moi un rétroplanning pour le 20/03/2027",
+        "Planning daté, calculé à partir d'aujourd'hui",
+    ),
+    (
+        "Je faire de l'argent je fais comment",
+        "Question floue : le bon sous-agent, sans chiffre inventé",
+    ),
+]
+
+
+def lancer_demo() -> None:
+    memoire.charger_exemple()
+    oublier_ecran()
+    st.session_state.demo = True
+    st.session_state.force = "Automatique"
+    st.session_state.aller_page = "gestion"
+    st.session_state.chat_ouvert = True
+    st.session_state.message_flash = (
+        "Mode démo : projet GreenBox chargé, étude faite. Le scénario est dans l'assistant."
+    )
+
+
+def ajouter_fait() -> None:
+    mem = memoire.charger()
+    if memoire.retenir(mem, st.session_state.nouveau_fait):
+        memoire.sauver(mem)
+    st.session_state.nouveau_fait = ""
+
+
+def oublier_fait(fait: str) -> None:
+    memoire.oublier_fait(memoire.charger(), fait)
+
+
+def changer_modele() -> None:
+    config.HERMES_MODEL = st.session_state.modele
+    modele_pret.clear()
+
+
+def aller_vers(page: str) -> None:
+    """Boutons de la barre latérale : changer de page au prochain affichage."""
+    st.session_state.aller_page = page
+
+
+def aller_rubrique(page: str, rubrique: str) -> None:
+    """Ouvre une page (« cahier » ou « gestion ») sur une de ses rubriques."""
+    st.session_state[
+        {"cahier": "rubrique_cahier_demandee", "gestion": "rubrique_projet_demandee"}[page]
+    ] = rubrique
+    st.session_state.aller_page = page
+
+
+def nouveau_projet() -> None:
+    memoire.nouveau()
+    oublier_ecran()
+    st.session_state.aller_page = "cahier"
+
+
+def ouvrir_projet(ident: str) -> None:
+    memoire.ouvrir(ident)
+    oublier_ecran()
+
+
+def lancer_depuis_barre() -> None:
+    st.session_state.lancer = "tout"
+    st.session_state.aller_page = "faisabilite"
+
+
+def demander_a(nom: str) -> None:
+    """Bouton « Poser une question » d'un agent : ouvre l'assistant avec cet agent."""
+    st.session_state.force = nom
+    st.session_state.chat_ouvert = True
+
+
+def ouvrir_chat() -> None:
+    st.session_state.chat_ouvert = True
+
+
+def basculer_chat() -> None:
+    st.session_state.chat_ouvert = not st.session_state.get("chat_ouvert", False)
+
+
+# ================================================================== Accueil
+def carte_agent(agent, mem: dict) -> None:
+    initiales, couleur = STYLE.get(agent.nom, ("?", "#94a3b8"))
+    cases = [
+        (PAR_CLE[cle], case)
+        for cle, case in mem["tableau"].items()
+        if cle in PAR_CLE and case.get("agent") == agent.nom
+    ]
+    dossier = config.RAW_DIR / agent.dossier
+    nb_fiches = len([f for f in dossier.glob("*") if f.is_file()]) if dossier.exists() else 0
+    etat = f"{len(cases)} mission(s) faite(s) sur ton projet" if cases else "Pas encore sollicité"
+    tags = "".join(f'<span class="aipm-tag">{sa.nom}</span>' for sa in agent.sous_agents)
+    with st.container(border=True):
+        st.markdown(
+            f"""
+<div class="aipm-agent">
+  <div class="aipm-avatar" style="color:{couleur};border-color:{couleur};background:{couleur}14">{initiales}</div>
+  <div>
+    <div class="aipm-nom" style="color:{couleur}">{agent.nom}</div>
+    <div class="aipm-role">{ROLES.get(agent.nom, "")}</div>
+  </div>
+</div>
+<div class="aipm-tags">{tags}</div>
+<div class="aipm-muted" style="font-size:.8rem">{nb_fiches} fiches de référence · {etat}</div>""",
+            unsafe_allow_html=True,
+        )
+        b1, b2 = st.columns(2)
+        b1.button(
+            "Poser une question",
+            key=f"demander_{agent.nom}",
+            on_click=demander_a,
+            args=(agent.nom,),
+            use_container_width=True,
+            icon=":material/forum:",
+        )
+        if cases:
+            with b2.popover(
+                "Voir son travail", use_container_width=True, icon=":material/description:"
+            ):
+                for info, c in cases:
+                    st.markdown(f"**{info['titre']}** · {c['date']}")
+                    st.markdown(c["texte"])
+                    st.divider()
+
+
+# ================================================================== disposition (réglée par l'admin)
+# L'admin range l'interface par glisser-déposer (page Administration) : l'ordre des onglets, des
+# blocs de la barre de gauche et de l'accueil, des étapes et des agents. Gardé dans data/disposition.json,
+# il vaut pour tous les comptes.
+DISPOSITION = Path(__file__).parent / "data" / "disposition.json"
+ZONES = {
+    "barre": (
+        "Blocs de la barre de gauche",
+        {
+            "projets": "Projets",
+            "equipe": "L'équipe",
+            "retient": "Ce que Mêtis retient",
+            "raccourcis": "Raccourcis",
+        },
+        False,
+    ),
+    "accueil": (
+        "Blocs de la page d'accueil",
+        {
+            "intro": "Logo et présentation",
+            "presentation": "Mêtis en bref",
+            "etapes": "Les 3 étapes",
+            "actions": "Boutons (commencer, mode démo)",
+        },
+        False,
+    ),
+    "agents": (
+        "Ordre des agents (barre de gauche)",
+        {
+            a: a
+            for a in ["Chef de projet", "Ingénieur technique", "Marketing", "Comptable", "Juriste"]
+        },
+        True,
+    ),
+}
+
+
+def _disposition() -> dict:
+    try:
+        return json.loads(DISPOSITION.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def ordre(zone: str) -> list[str]:
+    """Ordre choisi par l'admin ; les éléments inconnus sont ignorés, les nouveaux ajoutés à la fin."""
+    origine = list(ZONES[zone][1])
+    choisi = [x for x in _disposition().get(zone, []) if x in origine]
+    return choisi + [x for x in origine if x not in choisi]
+
+
+def sauver_ordre(zone: str, nouvel: list[str]) -> None:
+    donnees = _disposition()
+    donnees[zone] = [x for x in nouvel if x in ZONES[zone][1]]
+    DISPOSITION.parent.mkdir(parents=True, exist_ok=True)
+    DISPOSITION.write_text(json.dumps(donnees, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def retablir_disposition() -> None:
+    DISPOSITION.unlink(missing_ok=True)
+    st.session_state.message_flash = "Disposition d'origine rétablie."
+
+
+# Petit composant fait maison (Streamlit components v2) : une liste qu'on réordonne à la souris ou au doigt.
+# Rien à télécharger, il marche hors ligne. Les libellés sont insérés en texte (jamais en HTML).
+_TRI_JS = """
+export default function(component) {
+  const { data, parentElement, setTriggerValue } = component;
+  let racine = parentElement.querySelector('.tri');
+  if (!racine) {
+    racine = document.createElement('div');
+    racine.className = 'tri';
+    parentElement.appendChild(racine);
+    // État du glissement : l'élément tenu et l'ordre au départ. Le pointeur est suivi sur toute la
+    // fenêtre, car déplacer l'élément dans la page lui ferait perdre les événements du pointeur.
+    racine._etat = { el: null, depart: null };
+    racine.addEventListener('pointerdown', (e) => {
+      const el = e.target.closest ? e.target.closest('.item') : null;
+      if (!el || e.button !== 0) return;
+      racine._etat = { el, depart: racine._ordre() };
+      el.classList.add('glisse');
+      e.preventDefault();
+    });
+    window.addEventListener('pointermove', (e) => {
+      const { el } = racine._etat;
+      if (!el || !racine.isConnected) return;
+      for (const x of racine.querySelectorAll('.item')) {
+        if (x === el) continue;
+        const r = x.getBoundingClientRect();
+        if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) continue;
+        const apres = racine._horizontal ? e.clientX > r.left + r.width / 2 : e.clientY > r.top + r.height / 2;
+        racine.insertBefore(el, apres ? x.nextSibling : x);
+        racine._renumeroter();
+        break;
+      }
+    });
+    const lacher = () => {
+      const { el, depart } = racine._etat;
+      if (!el) return;
+      el.classList.remove('glisse');
+      racine._etat = { el: null, depart: null };
+      const apres = racine._ordre();
+      if (racine.isConnected && apres.join('|') !== depart.join('|')) racine._envoyer(apres);
+    };
+    window.addEventListener('pointerup', lacher);
+    window.addEventListener('pointercancel', lacher);
+    racine._ordre = () => [...racine.querySelectorAll('.item')].map((x) => x.dataset.id);
+    racine._renumeroter = () => racine.querySelectorAll('.num').forEach((n, i) => { n.textContent = String(i + 1); });
+  }
+  racine._envoyer = (ordre) => setTriggerValue('ordre', ordre);
+  racine._horizontal = !!data.horizontal;
+  racine.classList.toggle('horizontal', racine._horizontal);
+  racine.replaceChildren();
+  data.items.forEach((it) => {
+    const el = document.createElement('div');
+    el.className = 'item';
+    el.dataset.id = it.id;
+    const poignee = document.createElement('span'); poignee.className = 'poignee'; poignee.textContent = '⠿';
+    const num = document.createElement('span'); num.className = 'num';
+    const lib = document.createElement('span'); lib.textContent = it.label;
+    el.append(poignee, num, lib);
+    racine.appendChild(el);
+  });
+  racine._renumeroter();
+}
+"""
+_TRI_CSS = """
+.tri {display:flex; flex-direction:column; gap:.4rem; font-family:inherit;}
+.tri.horizontal {flex-direction:row; flex-wrap:wrap;}
+.item {display:flex; align-items:center; gap:.55rem; padding:.5rem .8rem; border-radius:.6rem; cursor:grab;
+       border:1px solid var(--st-border-color, rgba(128,128,128,.35)); user-select:none;
+       background:var(--st-secondary-background-color); color:var(--st-text-color); font-size:.92rem;
+       touch-action:none;}
+.item:hover {border-color:var(--st-primary-color);}
+.item.glisse {opacity:.6; border-style:dashed; border-color:var(--st-primary-color); cursor:grabbing;}
+.poignee {opacity:.55; font-size:1rem; line-height:1;}
+.num {font-size:.72rem; font-weight:700; color:var(--st-primary-color); min-width:.8rem;}
+"""
+_tri = st.components.v2.component("aipm_tri", css=_TRI_CSS, js=_TRI_JS)
+
+
+def editeur_zone(zone: str) -> None:
+    """Liste à réordonner pour une zone ; l'ordre est enregistré dès qu'on lâche l'élément."""
+    titre, libelles, horizontal = ZONES[zone]
+    st.markdown(f"**{titre}**")
+    actuel = ordre(zone)
+    res = _tri(
+        data={"items": [{"id": x, "label": libelles[x]} for x in actuel], "horizontal": horizontal},
+        key=f"tri_{zone}",
+        on_ordre_change=lambda: None,
+    )
+    if res.ordre and list(res.ordre) != actuel:
+        sauver_ordre(zone, list(res.ordre))
+        st.session_state.message_flash = f"Nouvel ordre enregistré : {titre.lower()}."
+        st.rerun()
+
+
+def _accueil_intro(mem: dict) -> None:
+    gauche, droite = st.columns([3, 1], vertical_alignment="bottom")
+    gauche.image(str(LOGOS / THEME["logo"]), width=380)
+    mes_projets(droite)
+    st.markdown(
+        '<p class="aipm-muted" style="font-size:1.05rem;margin-top:-.6rem">Le chef de projet IA des '
+        "étudiants ingénieurs : de l'idée au projet piloté, en 3 étapes. Gratuit, sur ton ordinateur.</p>",
+        unsafe_allow_html=True,
+    )
+
+
+# Présentation de Mêtis : (icône Material, titre, texte)
+PRESENTATION = [
+    (
+        "lightbulb",
+        "Mêtis, c'est quoi ?",
+        "Une application qui accompagne un projet étudiant de l'idée à la soutenance. Une équipe de 5 agents IA "
+        "(chef de projet, ingénieur, marketing, comptable, juriste) étudie ton projet, dit s'il est faisable, "
+        "puis t'aide à le piloter : plan, charte, Gantt, WBS, risques et outils de l'équipe.",
+    ),
+    (
+        "school",
+        "Pour qui ?",
+        "Les étudiants ingénieurs qui lancent un projet en équipe : projet de fin d'études, PBP, hackathon, "
+        "startup étudiante. Et les encadrants, qui suivent l'avancement des projets.",
+    ),
+    (
+        "target",
+        "La cible",
+        "Des équipes de 1 à 6 personnes, sans expérience de la gestion de projet, avec peu de temps et peu de "
+        "budget, qui ont besoin de réponses fiables en droit, finances, marketing et technique.",
+    ),
+    (
+        "flag",
+        "Les objectifs",
+        "Savoir vite si l'idée tient la route ; ne rien oublier (statut, budget, RGPD, concurrence) ; obtenir "
+        "un plan daté et un registre des risques ; travailler avec Jira, Slack et Google Agenda.",
+    ),
+    (
+        "verified",
+        "Pourquoi s'y fier ?",
+        "Les agents s'appuient sur une base de connaissances : des fiches vérifiées, avec leurs sources "
+        "officielles. Les calculs (cotisations, TVA, marges, dates) sont faits par le code. Si la base ne "
+        "couvre pas la question, Mêtis le dit au lieu d'inventer.",
+    ),
+    (
+        "lock",
+        "Tes données",
+        "Tout tourne sur ton ordinateur avec le modèle Hermes 3 : rien ne part sur Internet. Chaque compte ne "
+        "voit que ses propres projets.",
+    ),
+]
+
+
+def _accueil_presentation(mem: dict) -> None:
+    for rangee in (PRESENTATION[:3], PRESENTATION[3:]):
+        for col, (icone, titre, texte) in zip(st.columns(3), rangee):
+            col.markdown(
+                f'<div class="aipm-pres"><span class="material-symbols-rounded">{icone}</span>'
+                f'<b>{_(titre)}</b><span class="aipm-muted">{_(texte)}</span></div>',
+                unsafe_allow_html=True,
+            )
+    st.write("")
+
+
+def _accueil_etapes(mem: dict) -> None:
+    ph = gestion.phase(mem)
+    pas = [
+        (
+            "Écris le cahier des charges",
+            "Raconte ton idée : Mêtis remplit la fiche. Ajoute tes documents et tes risques.",
+            PAGE_CAHIER,
+            True,
+        ),
+        (
+            "Étude de faisabilité",
+            "Les 5 agents étudient ton projet (16 sous-tâches) et rendent un verdict.",
+            PAGE_FAISA,
+            ph >= 1,
+        ),
+        (
+            "Gère ton projet",
+            "Si c'est faisable : plan, charte, Gantt, WBS et outils (Jira, Slack, Google Agenda).",
+            PAGE_GESTION,
+            ph >= 3,
+        ),
+    ]
+    # Chaque carte est cliquable : un lien de page invisible la recouvre (CSS .st-key-pas_N), ce qui garde
+    # la session. Une étape pas encore ouverte reste grisée : on avance dans l'ordre.
+    for n, (col, (titre, texte, page, ouvert)) in enumerate(zip(st.columns(3), pas), start=1):
+        with col.container(key=f"pas_{n}"):
+            fin = "Ouvrir →" if ouvert else "🔒 Après l'étape " + str(n - 1)
+            st.markdown(
+                f'<div class="aipm-pas{"" if ouvert else " ferme"}"><span class="aipm-num">ÉTAPE {n}</span>'
+                f'<b>{titre}</b><span class="aipm-muted">{texte}</span>'
+                f'<span class="aipm-aller">{fin}</span></div>',
+                unsafe_allow_html=True,
+            )
+            st.page_link(page, label=f"Étape {n} : {titre}", disabled=not ouvert)
+    st.write("")
+
+
+def _accueil_actions(mem: dict) -> None:
+    actions = st.columns([1.3, 1, 1.7])
+    nom = mem["projet"].get("nom", "mon projet")
+    page, libelle = {
+        0: (PAGE_CAHIER, "Commencer"),
+        1: (PAGE_FAISA, "Lancer l'étude de faisabilité"),
+        2: (PAGE_FAISA, "Voir le verdict de l'étude"),
+        3: (PAGE_GESTION, f"Ouvrir le projet {nom}"),
+    }[gestion.phase(mem)]
+    actions[0].page_link(page, label=libelle, icon=":material/arrow_forward:")
+    actions[1].button(
+        "Voir le tuto",
+        icon=":material/tour:",
+        on_click=lancer_visite,
+        help="Une visite guidée : une bulle explique chaque rubrique de l'écran.",
+    )
+    if memoire.exemple_disponible():
+        actions[2].button(
+            "Mode démo (jury)",
+            icon=":material/slideshow:",
+            on_click=lancer_demo,
+            help="Charge le projet exemple GreenBox et propose un scénario de questions.",
+        )
+
+
+# ================================================================== visite guidée
+_tableau_bord = st.components.v2.component(
+    "metis_tableau_bord",
+    css=(LOGOS / "tableau_bord.css").read_text(encoding="utf-8"),
+    js=(LOGOS / "tableau_bord.js").read_text(encoding="utf-8"),
+)
+# Dictée : bouton micro (assets/dictee.js), voix -> texte par le navigateur (Edge, Chrome)
+_dictee = st.components.v2.component(
+    "metis_dictee",
+    css=(LOGOS / "dictee.css").read_text(encoding="utf-8"),
+    js=(LOGOS / "dictee.js").read_text(encoding="utf-8"),
+)
+MOTS_DICTEE = (
+    "Dicter",
+    "Parler au lieu d'écrire",
+    "La dictée marche dans Edge ou Chrome.",
+    "J'écoute… clique pour envoyer",
+    "Clique pour arrêter et envoyer",
+    "Parle, je t'écoute…",
+    "Autorise le micro pour cette page (icône à gauche de l'adresse).",
+    "Je n'ai rien entendu : réessaie en parlant près du micro.",
+    "Aucun micro trouvé sur cet ordinateur.",
+    "La dictée a besoin d'Internet (service vocal du navigateur).",
+    "La dictée s'est arrêtée : réessaie.",
+)
+
+
+def micro(cle: str) -> str | None:
+    """Bouton « Dicter » : renvoie le texte dicté (une seule fois), sinon None."""
+    res = _dictee(
+        data={
+            "langue": "en-US" if langue.anglais() else "fr-FR",
+            "mots": {m: _(m) for m in MOTS_DICTEE},
+        },
+        key=cle,
+        on_texte_change=lambda: None,
+    )
+    return (res.texte or "").strip() or None
+
+
+MOTS_TABLEAU = (
+    "Actions (équipe, Gantt, risques, Jira)",
+    "Activité des 14 derniers jours",
+    "Activité par heure",
+    "Activité par jour sur 14 jours",
+    "Actualiser maintenant",
+    "Aucun risque au registre.",
+    "Aujourd'hui, heure par heure",
+    "Dernières actions",
+    "En direct · mis à jour à {}",
+    "Journal du projet",
+    "Personne cette semaine.",
+    "Qui a travaillé (7 j)",
+    "Rien pour l'instant : lance l'équipe au bureau.",
+    "Risques par catégorie",
+    "Réponses des agents",
+    "Santé du projet",
+    "Survole pour le détail",
+    "action(s)",
+    "aucune donnée",
+    "il y a {} h",
+    "il y a {} min",
+    "réponse(s) d'agent",
+    "à l'instant",
+    "Ouvrir",
+)
+_visite = st.components.v2.component(
+    "metis_visite", js=(LOGOS / "visite.js").read_text(encoding="utf-8")
+)
+
+# (rubrique repérée dans la page, icône Material, titre, texte). Sans rubrique : bulle au centre.
+VISITE = [
+    (
+        None,
+        "waving_hand",
+        "Bienvenue dans Mêtis !",
+        "Je te fais faire le tour en une minute. Clique sur Suivant, ou Passer si tu connais déjà.",
+    ),
+    (
+        ".st-key-sb_menu",
+        "menu",
+        "Le menu",
+        "Ton chemin en 3 étapes : 1. Cahier des charges, 2. Étude de faisabilité, 3. Projet. Une étape s'ouvre "
+        "quand la précédente est faite.",
+    ),
+    (
+        ".st-key-acc_presentation",
+        "info",
+        "Mêtis en bref",
+        "Ce qu'est Mêtis, pour qui, et ses objectifs.",
+    ),
+    (
+        ".st-key-acc_etapes",
+        "route",
+        "Les 3 étapes",
+        "Écris le cahier des charges, laisse les agents étudier la faisabilité, puis gère ton projet. Si le "
+        "projet n'est pas faisable, on le réinitialise et on revoit le cahier des charges.",
+    ),
+    (
+        ".st-key-acc_actions",
+        "bolt",
+        "Pour démarrer",
+        "« Commencer » ouvre le cahier des charges. « Voir le tuto » relance cette visite quand tu veux.",
+    ),
+    (
+        ".st-key-chatbot_bouton",
+        "forum",
+        "L'assistant",
+        "Pose tes questions à tout moment : le bon agent te répond pour ton projet, avec ses sources.",
+    ),
+    (
+        ".st-key-theme_haut",
+        "palette",
+        "Les thèmes",
+        "Change les couleurs de l'appli : 7 thèmes. « Contraste » est le plus lisible au projecteur.",
+    ),
+    (
+        ".st-key-sb_compte",
+        "account_circle",
+        "Ton compte",
+        "Change ton mot de passe ou déconnecte-toi. Tes projets ne sont visibles que par toi.",
+    ),
+    (
+        ".st-key-sb_projets",
+        "folder_open",
+        "Tes projets",
+        "Crée un nouveau projet ou passe de l'un à l'autre. Chacun garde son étude et sa mémoire.",
+    ),
+    (
+        ".st-key-sb_equipe",
+        "toggle_on",
+        "L'équipe et ses sous-tâches",
+        "Les petits hiboux en couleur sont les sous-tâches faites. Clique sur un agent pour couper une "
+        "sous-tâche ou tout l'agent.",
+    ),
+    (
+        ".st-key-sb_retient",
+        "psychology",
+        "Ce que Mêtis retient",
+        "Tes décisions (« on a choisi la SASU ») : tous les agents s'en servent. Tu peux en ajouter ou en oublier.",
+    ),
+    (
+        None,
+        "rocket_launch",
+        "À toi de jouer !",
+        "Commence par « 1. Cahier des charges » : raconte ton idée dans le chat, Mêtis remplit la fiche pour toi.",
+    ),
+]
+VISITE_ADMIN = (
+    ".st-key-sb_admin",
+    "admin_panel_settings",
+    "Pour l'admin",
+    "Le tableau de bord et l'Administration (comptes, disposition de l'interface) ne sont visibles "
+    "que par les admins. Le Mode démo charge le projet exemple pour le jury.",
+)
+
+
+def lancer_visite() -> None:
+    st.session_state.visite = True
+    st.session_state.visite_n = st.session_state.get("visite_n", 0) + 1
+
+
+def visite_finie() -> None:
+    """Fin de la visite (ou « Passer ») : elle ne se rouvrira plus toute seule pour ce compte."""
+    st.session_state.visite = False
+    comptes.marquer_visite(utilisateur()["identifiant"])
+
+
+def visite_guidee() -> None:
+    """La visite s'ouvre à la 1re connexion d'un compte, puis à la demande (« Voir le tuto »)."""
+    u = utilisateur()
+    if not st.session_state.get("visite") and comptes.visite_vue(u["identifiant"]):
+        return
+    etapes = VISITE[:-1] + ([VISITE_ADMIN] if est_admin() else []) + VISITE[-1:]
+    c = THEME["css"]
+    _visite(
+        data={
+            "tour": st.session_state.get("visite_n", 0),
+            "etapes": [
+                {"sel": s, "icone": i, "titre": _(ti), "texte": _(tx)} for s, i, ti, tx in etapes
+            ],
+            "mots": {m: _(m) for m in ("Passer", "Précédent", "Suivant", "C'est parti !")},
+            "hibou": hibou(STYLE["Chef de projet"][1], 52, titre="Mêtis")
+            .split('src="')[1]
+            .split('"')[0],
+            "couleurs": {
+                "accent": c["accent"],
+                "grad": c["grad"],
+                "carte": c["carte"],
+                "texte": c["fort"],
+                "muted": c["muted"],
+                "bord": c["bord"],
+                "surAccent": c["sur-accent"],
+            },
+        },
+        key="visite",
+        on_fini_change=visite_finie,
+    )
+
+
+def page_accueil() -> None:
+    mem = memoire.charger()
+    blocs = {
+        "intro": _accueil_intro,
+        "presentation": _accueil_presentation,
+        "etapes": _accueil_etapes,
+        "actions": _accueil_actions,
+    }
+    for bloc in ordre("accueil"):
+        with st.container(key=f"acc_{bloc}"):
+            blocs[bloc](mem)
+    visite_guidee()
+
+
+# ================================================================== 1. Mon projet
+AUTRE = "Autre…"
+NOUVEAU = "__nouveau__"
+
+
+def cle_champ(nom: str) -> str:
+    """Clé d'un champ du formulaire. Elle change quand le chat remplit le formulaire : Streamlit recrée
+    alors les champs avec les nouvelles valeurs (sinon il garderait celles déjà affichées)."""
+    return f"f_{nom}_v{st.session_state.get('version_formulaire', 0)}"
+
+
+def liste(cle: str, valeur: str, zone=st) -> str:
+    """Liste déroulante des choix connus + « Autre… » qui ouvre une zone de texte."""
+    libelle = {c: l for c, l, _ in memoire.CHAMPS}[cle]
+    options = memoire.CHOIX[cle]
+    if cle in memoire.MULTIPLES:
+        valeurs = [v.strip() for v in valeur.split(",") if v.strip()] if valeur else []
+        connues = [v for v in valeurs if v in options]
+        autres = ", ".join(v for v in valeurs if v not in options)
+        choisis = zone.multiselect(
+            libelle,
+            options + [AUTRE],
+            default=connues + ([AUTRE] if autres else []),
+            key=cle_champ(cle),
+            placeholder="Choisis un ou plusieurs…",
+        )
+        texte = ""
+        if AUTRE in choisis:
+            texte = zone.text_input(
+                f"{libelle} : précise",
+                autres,
+                key=cle_champ(cle + "_autre"),
+                placeholder="Écris ici…",
+            )
+        return ", ".join(
+            [c for c in choisis if c != AUTRE] + ([texte.strip()] if texte.strip() else [])
+        )
+    toutes = options + [AUTRE]
+    index = toutes.index(valeur) if valeur in options else (len(options) if valeur else None)
+    choix = zone.selectbox(libelle, toutes, index=index, key=cle_champ(cle), placeholder="Choisis…")
+    if choix == AUTRE:
+        return zone.text_input(
+            f"{libelle} : précise",
+            "" if valeur in options else valeur,
+            key=cle_champ(cle + "_autre"),
+            placeholder="Écris ici…",
+        ).strip()
+    return choix or ""
+
+
+def chat_projet(projet: dict, brouillon: dict, enregistre: dict | None = None) -> None:
+    """Raconter son projet avec ses mots : Mêtis remplit le formulaire (aipm/description.py)."""
+    historique = st.session_state.setdefault("chat_projet", [])
+    with st.container(border=True):
+        st.markdown(
+            "**Raconte ton projet** <span class='aipm-muted'>· Mêtis remplit le formulaire pour toi</span>",
+            unsafe_allow_html=True,
+        )
+        if not historique:
+            st.caption(
+                "Ex. : « On est 3, on veut faire une appli pour aider les étudiants à trouver une coloc. "
+                "On sait faire du Python, on a 3 mois et pas de budget. »"
+            )
+        for role, texte in historique[-6:]:
+            with st.chat_message(
+                role,
+                avatar=":material/person:" if role == "user" else str(LOGOS / "logo_icone.svg"),
+            ):
+                st.markdown(texte)
+        message = st.chat_input("Décris ton projet avec tes mots…", key="chat_projet_in")
+        message = message or micro("dictee_projet")
+    if not message:
+        return
+    trouves = description.lire(message)
+    if langue.anglais():  # en anglais : on relit la version en mots français
+        for cle, valeur in description.lire(langue.vers_francais(message)).items():
+            if cle not in ("nom", "idee"):
+                trouves.setdefault(cle, valeur)
+    # Ce que l'étudiant a déjà choisi ou tapé dans le formulaire est gardé (le chat complète, il n'efface pas)
+    for cle, _, _ in memoire.CHAMPS:
+        deja = st.session_state.get(cle_champ(cle))
+        if isinstance(deja, list):
+            deja = ", ".join(v for v in deja if v != AUTRE)
+        if isinstance(deja, str) and deja.strip() and deja != AUTRE:
+            brouillon[cle] = projet[cle] = deja.strip()
+    # Autre idée que le projet enregistré, au 1er message du chat : les anciens champs (cible, équipe,
+    # durée…) décrivent l'ancien projet. On les vide pour ne pas mélanger les deux, et on le dit.
+    enregistre = enregistre or {}
+    note = ""
+    ancienne = (enregistre.get("idee") or "").strip()
+    if (
+        not historique
+        and trouves.get("idee")
+        and ancienne
+        and trouves["idee"].strip().lower() != ancienne.lower()
+    ):
+        for cle, _, _ in memoire.CHAMPS:
+            if cle not in trouves:
+                brouillon[cle] = projet[cle] = ""
+        nom = enregistre.get("nom") or "ton projet"
+        note = (
+            f"C'est une autre idée que ton projet enregistré « {nom} » : j'ai vidé ses anciens champs "
+            "pour ne pas mélanger les deux. Si tu veux garder « "
+            + nom
+            + " », crée plutôt un nouveau "
+            "projet (bouton « Nouveau » à gauche) avant d'enregistrer.\n\n"
+        )
+    # Plusieurs choix (cible, compétences) : ce que dit le chat REMPLACE l'ancien choix du projet
+    # (sinon « pour les étudiants » s'ajoutait à « Grand public, Familles… » déjà enregistrés),
+    # mais ce qu'il a compris dans les messages précédents se cumule (« on fait aussi du design »).
+    dits = st.session_state.setdefault("chat_projet_multiples", {})
+    for cle, valeur in trouves.items():
+        if cle in memoire.MULTIPLES:
+            dits[cle] = list(
+                dict.fromkeys(
+                    dits.get(cle, []) + [v.strip() for v in valeur.split(",") if v.strip()]
+                )
+            )
+            valeur = ", ".join(dits[cle])
+        brouillon[cle] = valeur
+    if trouves:  # nouvelles clés : les champs du formulaire se recréent avec les valeurs comprises
+        st.session_state.version_formulaire = st.session_state.get("version_formulaire", 0) + 1
+    historique += [
+        ("user", message),
+        ("assistant", note + description.reponse(trouves, {**projet, **brouillon})),
+    ]
+    st.rerun()
+
+
+RUBRIQUES_CAHIER = ["Description", "Documents", "Risques"]
+
+
+def page_cahier() -> None:
+    mem = memoire.charger()
+    etape(
+        1, "Cahier des charges" + (f" : {mem['projet']['nom']}" if mem["projet"].get("nom") else "")
+    )
+    if demande := st.session_state.pop("rubrique_cahier_demandee", None):
+        st.session_state.rubrique_cahier = demande
+    st.session_state.setdefault("rubrique_cahier", "Description")
+    rubrique = (
+        st.segmented_control(
+            "Rubrique", RUBRIQUES_CAHIER, key="rubrique_cahier", label_visibility="collapsed"
+        )
+        or "Description"
+    )
+    if rubrique == "Description":
+        cahier_description(mem)
+    elif rubrique == "Documents":
+        if not _sans_projet("la liste des documents"):
+            documents_projet(mem)
+    else:
+        rubrique_risques(mem)
+    if mem["projet"]:
+        st.divider()
+        bas = st.columns([2, 3], vertical_alignment="center")
+        bas[0].page_link(
+            PAGE_FAISA,
+            label="Étape suivante : l'étude de faisabilité",
+            icon=":material/arrow_forward:",
+        )
+        if gestion.phase(mem) >= 2:
+            bas[1].caption(
+                "L'étude est déjà faite. Si tu changes le cahier des charges, relance-la pour mettre "
+                "le verdict à jour."
+            )
+
+
+def cahier_description(mem: dict) -> None:
+    st.markdown(
+        '<p class="aipm-muted">Décris ton projet une seule fois : chaque agent adaptera ses réponses '
+        "à ton équipe, ta durée et ton budget. Seule l'idée est obligatoire.</p>",
+        unsafe_allow_html=True,
+    )
+    # Ce que l'étudiant a raconté dans le chat (pas encore enregistré) passe avant le projet enregistré
+    brouillon = st.session_state.setdefault("brouillon_projet", {})
+    p = {**mem["projet"], **brouillon}
+    chat_projet(p, brouillon, mem["projet"])
+    if not mem["projet"] and memoire.lister():
+        st.info(
+            "Nouveau projet : tes autres projets restent enregistrés (liste « Mes projets » en haut à droite)."
+        )
+
+    with st.container(border=True):
+        st.markdown("**L'idée**")
+        c1, c2 = st.columns([1, 2])
+        valeurs = {
+            "nom": c1.text_input(
+                "Nom du projet",
+                p.get("nom", ""),
+                key=cle_champ("nom"),
+                placeholder="Ex. : GreenBox",
+            )
+        }
+        valeurs["idee"] = c2.text_input(
+            "L'idée en une phrase *",
+            p.get("idee", ""),
+            key=cle_champ("idee"),
+            placeholder="Ex. : un boîtier connecté qui prévient quand arroser ses plantes",
+        )
+        c1, c2 = st.columns(2)
+        valeurs["type"] = liste("type", p.get("type", ""), c1)
+        valeurs["cible"] = liste("cible", p.get("cible", ""), c2)
+    with st.container(border=True):
+        st.markdown("**L'équipe**")
+        c1, c2 = st.columns([1, 2])
+        valeurs["taille"] = liste("taille", p.get("taille", ""), c1)
+        valeurs["competences"] = liste("competences", p.get("competences", ""), c2)
+    with st.container(border=True):
+        st.markdown("**Les moyens**")
+        c1, c2, c3 = st.columns(3)
+        valeurs["duree"] = liste("duree", p.get("duree", ""), c1)
+        valeurs["budget"] = liste("budget", p.get("budget", ""), c2)
+        valeurs["etape"] = liste("etape", p.get("etape", ""), c3)
+
+    bas = st.columns([2, 3], vertical_alignment="center")
+    if bas[0].button(
+        "Enregistrer et passer à l'étude",
+        type="primary",
+        icon=":material/arrow_forward:",
+        use_container_width=True,
+    ):
+        if not valeurs["idee"].strip():
+            st.error("Écris au moins l'idée du projet en une phrase.")
+        else:
+            memoire.sauver_projet(valeurs)
+            st.session_state.brouillon_projet, st.session_state.chat_projet = {}, []
+            st.session_state.chat_projet_multiples = {}
+            st.session_state.message_flash = (
+                "Cahier des charges enregistré : place à l'étude de faisabilité."
+            )
+            st.switch_page(PAGE_FAISA)
+    if mem["projet"]:
+        bas[1].caption("Ce que les agents savent : " + memoire.resume_projet(mem))
+        with st.popover("Supprimer ce projet", icon=":material/delete:"):
+            st.write(
+                f"Supprimer **{p.get('nom') or 'ce projet'}** et son plan ? Les autres projets restent."
+            )
+            if st.button("Oui, supprimer", type="primary"):
+                memoire.oublier()
+                oublier_ecran()
+                st.rerun()
+
+
+def documents_projet(mem: dict) -> None:
+    """Documents de l'équipe (cahier des charges, comptes rendus…), lus par les agents (repris de PMA_Project)."""
+    with st.container(border=True):
+        st.markdown("**Documents du projet**")
+        st.markdown(
+            '<p class="aipm-muted">Ajoute ton cahier des charges, un compte rendu ou ta présentation : '
+            "les agents s'en servent pour répondre à tes questions sur CE projet, et le citent. "
+            "Tout reste sur ton ordinateur.</p>",
+            unsafe_allow_html=True,
+        )
+        n = st.session_state.get("docs_n", 0)
+        fichiers = st.file_uploader(
+            "Ajouter des documents",
+            type=["pdf", "docx", "pptx", "txt", "md"],
+            accept_multiple_files=True,
+            key=f"docs_{n}",
+            label_visibility="collapsed",
+        )
+        if fichiers:
+            ajoutes, erreurs = [], []
+            for f in fichiers:
+                try:
+                    ajoutes.append(documents.ajouter(mem, documents.lire(f.name, f.getvalue())))
+                except documents.DocumentIllisible as e:
+                    erreurs.append(f"{f.name} : {e}")
+            if ajoutes:
+                memoire.noter(
+                    mem,
+                    "Documents",
+                    f"{len(ajoutes)} document(s) importé(s) : " + ", ".join(ajoutes),
+                )
+                memoire.sauver(mem)
+            st.session_state.docs_n = n + 1  # vide la zone de dépôt
+            st.session_state.docs_msg = (ajoutes, erreurs)
+            st.rerun()
+        if msg := st.session_state.pop("docs_msg", None):
+            if msg[0]:
+                st.success(
+                    f"{len(msg[0])} document(s) ajouté(s). Pose une question : les agents les liront."
+                )
+            for e in msg[1]:
+                st.error(e)
+        for d in mem.get("documents", []):
+            c = st.columns([6, 1], vertical_alignment="center")
+            c[0].markdown(
+                f":material/description: **{d['nom']}** · {d['format']}, {len(d['blocs'])} extrait(s) "
+                f"· ajouté le {d['date']}"
+            )
+            if c[1].button("Retirer", key=f"retirer_{d['nom']}", icon=":material/close:"):
+                documents.retirer(mem, d["nom"])
+                memoire.sauver(mem)
+                st.rerun()
+
+
+# ================================================================== 2. Étude de faisabilité
+# Le Chef de projet confie l'étude à 4 sous-chefs, qui répartissent les sous-tâches entre leurs
+# sous-agents puis lui remontent un bilan. Le Chef écrit la synthèse et son verdict décide de la suite.
+def lancer_equipe(mem: dict, refaire: str | None) -> None:
+    """Le Chef confie les sous-tâches service par service ; chaque sous-chef fait son bilan ; puis la synthèse.
+
+    L'avancement s'affiche en direct ; à la fin, le verdict ouvre (ou non) la gestion de projet.
+    """
+    contexte = "Projet de l'utilisateur : " + memoire.resume_projet(mem)
+    eteints = memoire.inactifs(mem)
+    a_faire = [
+        (a, c)
+        for a, c in missions()
+        if tache_active(mem, c["cle"]) and (not refaire or c["cle"] == refaire)
+    ]
+    services = list(dict.fromkeys(a.nom for a, _ in a_faire))
+    etat = {
+        "a_faire": {c["cle"] for _, c in a_faire},
+        "faits": set(),
+        "bilans_a_faire": {s for s in services if s != "Chef de projet"},
+    }
+    vue = st.empty()
+    st.markdown("**En direct**")
+    direct = st.empty()
+
+    def afficher() -> None:
+        faits, total = len(etat["faits"]), max(len(etat["a_faire"]), 1)
+        if etat.get("phase") == "synthese":
+            texte = _("Le Chef de projet rédige la synthèse et le verdict")
+        elif etat.get("bilan"):
+            texte = _("{} écrit le bilan de son service").replace("{}", _(etat["bilan"]))
+        elif etat.get("en_cours"):
+            c = PAR_CLE[etat["en_cours"]]
+            texte = f"{_(c['agent'])} · {_(c['sous_agent'])}"
+        else:
+            texte = _("L'équipe se prépare")
+        vue.progress(min(faits / total, 1.0), text=f"{faits}/{total} · {texte}")
+
+    memoire.noter(
+        mem,
+        "Chef de projet",
+        "lance l'équipe sur le projet"
+        if not refaire
+        else f"redemande : {PAR_CLE[refaire]['titre']}",
+    )
+    debut = time.time()
+    try:
+        for nom_service, agent_service in SERVICES:
+            taches = [(a, c) for a, c in a_faire if a.nom == agent_service]
+            if not taches:
+                continue
+            if agent_service != "Chef de projet":
+                memoire.noter(
+                    mem, "Chef de projet", f"confie le service {nom_service} à {agent_service}"
+                )
+            for agent, c in taches:
+                etat["en_cours"] = c["cle"]
+                afficher()
+                with direct.container(border=True):
+                    entete(agent.nom, f"{c['sous_agent']} — sous-tâche : {c['titre']}")
+                    st.caption(f"« {c['mission']} »")
+                    travail, lus = travail_des_autres(mem, c["cle"])
+                    lus = [sans_emoji(t) for t in lus]
+                    if lus:
+                        st.caption("Lit d'abord le travail de ses collègues : " + ", ".join(lus))
+                    memoire.noter(
+                        mem, agent.nom, f"confie « {c['titre']} » au sous-agent {c['sous_agent']}"
+                    )
+                    lancer_agent(
+                        agent,
+                        c["mission"],
+                        contexte + ("\n" + travail if travail else ""),
+                        mem,
+                        sous_agent=c["sous_agent"],
+                        verifier=False,
+                    )
+                if c["cle"] in mem["tableau"]:
+                    mem["tableau"][c["cle"]]["lus"] = lus
+                etat["faits"].add(c["cle"])
+                memoire.sauver(mem)
+            etat["en_cours"] = None
+            if agent_service != "Chef de projet":
+                etat["bilan"] = agent_service
+                afficher()
+                with direct.container(border=True):
+                    entete(agent_service, f"sous-chef — bilan du service {nom_service}")
+                    zone = st.empty()
+                    mem.setdefault("bilans", {})[agent_service] = bilan_service(
+                        contexte,
+                        mem["tableau"],
+                        agent_service,
+                        nom_service,
+                        au_fil=lambda t, z=zone: z.markdown(t + " ▌"),
+                    )
+                etat["bilans_a_faire"].discard(agent_service)
+                etat["bilan"] = None
+                memoire.noter(
+                    mem, agent_service, f"remet le bilan du service {nom_service} au Chef de projet"
+                )
+                memoire.sauver(mem)
+        etat["phase"] = "synthese"
+        afficher()
+        with direct.container(border=True):
+            entete("Chef de projet", "synthèse à partir des bilans des sous-chefs")
+            zone = st.empty()
+            mem["synthese"] = synthese(
+                contexte,
+                tableau_actif(mem),
+                au_fil=lambda t, z=zone: z.markdown(t + " ▌"),
+                bilans={a: b for a, b in mem.get("bilans", {}).items() if a not in eteints},
+            )
+        memoire.noter(mem, "Chef de projet", "a écrit la synthèse")
+        mem["faisabilite"] = {
+            **gestion.decision_etude(mem["synthese"]),
+            "date": date.today().isoformat(),
+        }
+        if mem["faisabilite"]["decision"] == "go" and gestion.demarrer_gestion(mem):
+            memoire.noter(
+                mem, "Chef de projet", "Projet faisable : Gantt et risques de départ préparés"
+            )
+        memoire.sauver(mem)
+    except HermesIndisponible as e:
+        memoire.sauver(mem)
+        st.error(f"Hermes ne répond pas : {e}")
+        st.stop()
+    st.session_state.message_flash = (
+        f"L'équipe a fini en {(time.time() - debut) / 60:.0f} min : le verdict est rendu."
+    )
+    st.rerun()
+
+
+def basculer(agent: str, cle: str | None = None) -> None:
+    mem = memoire.charger()
+    memoire.activer(mem, agent, st.session_state[cle or f"actif_{agent}"])
+
+
+def equipe(mem: dict) -> None:
+    """Interrupteurs : choisir les agents qui travaillent sur ce projet (le Chef reste toujours actif)."""
+    eteints = memoire.inactifs(mem)
+    with st.container(border=True):
+        cols = st.columns([1.3, 1, 1, 1, 1], vertical_alignment="center")
+        cols[0].markdown(
+            '<div class="aipm-muted" style="font-size:.85rem"><b style="color:var(--aipm-fort)">Agents actifs</b>'
+            "<br>Le Chef de projet dirige toujours.</div>",
+            unsafe_allow_html=True,
+        )
+        for col, (_, agent) in zip(
+            cols[1:], [s for s in SERVICES if s[1] != memoire.TOUJOURS_ACTIF]
+        ):
+            st.session_state[f"actif_{agent}"] = agent not in eteints
+            col.toggle(
+                agent.split()[0],
+                key=f"actif_{agent}",
+                on_change=basculer,
+                args=(agent,),
+                help=f"Désactivé : le {agent} ne travaille plus et ne répond plus pour ce projet.",
+            )
+
+
+def reinitialiser_projet(mem: dict) -> None:
+    """« Réinitialiser projet » du schéma : on repart de la fiche, le plan et le pilotage sont effacés."""
+    for cle, vide in (
+        ("tableau", {}),
+        ("bilans", {}),
+        ("synthese", ""),
+        ("gantt", []),
+        ("risques", []),
+        ("faisabilite", {}),
+    ):
+        mem[cle] = vide
+    memoire.noter(mem, "Chef de projet", "Projet réinitialisé : étude, Gantt et risques effacés")
+    memoire.sauver(mem)
+    st.session_state.message_flash = (
+        "Projet réinitialisé : revois le cahier des charges puis relance l'étude."
+    )
+
+
+def verrou(texte: str, page, libelle: str) -> None:
+    """Étape pas encore ouverte : on dit pourquoi et on renvoie vers l'étape à faire."""
+    st.info(texte, icon=":material/lock:")
+    st.page_link(page, label=libelle, icon=":material/arrow_forward:")
+
+
+COULEURS_VERDICT = {
+    "faisable": "#3fb37f",
+    "reserves": "#e0a83a",
+    "non_faisable": "#e5534b",
+    "inconnu": "#9aa3b2",
+}
+
+
+def popover_reinitialiser(mem: dict, cle: str, zone=st) -> None:
+    with zone.popover("Réinitialiser", icon=":material/restart_alt:", use_container_width=True):
+        st.markdown("**Réinitialiser le projet**")
+        st.caption(
+            "Efface l'étude, le verdict, le Gantt et les risques. Le cahier des charges et ce que "
+            "Mêtis retient sont gardés."
+        )
+        if st.button("Oui, tout réinitialiser", type="primary", key=cle):
+            reinitialiser_projet(mem)
+            st.switch_page(PAGE_CAHIER)
+
+
+def decider(mem: dict, decision: str) -> None:
+    mem["faisabilite"] = {
+        **(mem.get("faisabilite") or gestion.decision_etude(mem["synthese"])),
+        "decision": decision,
+    }
+    if decision == "go":
+        gestion.demarrer_gestion(mem)
+        memoire.noter(mem, "Chef de projet", "Gestion de projet démarrée")
+    memoire.sauver(mem)
+
+
+def page_faisabilite() -> None:
+    mem = memoire.charger()
+    nom = mem["projet"].get("nom", "")
+    etape(2, "Étude de faisabilité" + (f" : {nom}" if nom else ""))
+    if not mem["projet"]:
+        verrou(
+            "Écris d'abord le cahier des charges : l'étude part de ta fiche projet.",
+            PAGE_CAHIER,
+            "Étape 1 : cahier des charges",
+        )
+        return
+
+    faites, total = avancement(mem)
+    haut = st.columns([3, 1.6, 1.2], vertical_alignment="center")
+    haut[0].markdown(
+        f'<p class="aipm-muted">Le Chef de projet confie l\'étude à 4 sous-chefs (technique, marketing, '
+        f"finances, juridique). Leurs sous-agents traitent {total} sous-tâches en s'appuyant sur la base "
+        "de connaissances, puis le Chef rend un verdict. Environ 3 minutes.</p>",
+        unsafe_allow_html=True,
+    )
+    lancer = haut[1].button(
+        "Relancer l'étude" if faites else "Lancer l'étude de faisabilité",
+        type="primary",
+        icon=":material/play_arrow:",
+        use_container_width=True,
+    )
+    if faites or mem.get("gantt") or mem.get("risques"):
+        popover_reinitialiser(mem, "reinit_haut", haut[2])
+    with st.expander("Agents qui participent à l'étude", icon=":material/groups:"):
+        equipe(mem)
+    demande = st.session_state.pop("lancer", None)
+    if lancer or demande:
+        lancer_equipe(mem, None if lancer or demande == "tout" else demande)
+
+    if not mem.get("synthese"):
+        st.info(
+            "L'étude n'est pas finie : relance-la pour obtenir le verdict."
+            if faites
+            else "Lance l'étude : le verdict s'affichera ici.",
+            icon=":material/hourglass_empty:",
+        )
+        return
+
+    f = mem.get("faisabilite") or gestion.decision_etude(mem["synthese"])
+    st.markdown(
+        f'<div class="aipm-verdict" style="--c:{COULEURS_VERDICT[f["verdict"]]}">'
+        f"<span>{_('Verdict de l’étude')}</span><b>{_(gestion.VERDICTS[f['verdict']])}</b></div>",
+        unsafe_allow_html=True,
+    )
+    with st.container(border=True):
+        entete("Chef de projet", "Synthèse et prochaines étapes")
+        st.markdown(agents_en_gras(mem["synthese"]))
+    if mem.get("bilans"):
+        with st.expander(
+            f"Bilans des sous-chefs ({len(mem['bilans'])})", icon=":material/summarize:"
+        ):
+            for agent, bilan in mem["bilans"].items():
+                entete(agent, "bilan du service")
+                st.markdown(bilan)
+
+    if f.get("decision") == "go":
+        st.success(
+            "Le projet est faisable : la gestion de projet est ouverte. Mêtis a préparé le Gantt et les "
+            "risques de départ à partir du cahier des charges et de la base de connaissances.",
+            icon=":material/rocket_launch:",
+        )
+        bas = st.columns([2, 1, 1])
+        bas[0].page_link(
+            PAGE_GESTION, label="Étape 3 : gérer le projet", icon=":material/arrow_forward:"
+        )
+        with bas[1].popover(
+            "Journal de l'étude", icon=":material/history:", use_container_width=True
+        ):
+            journal(mem, 40)
+    elif f["verdict"] == "non_faisable":
+        st.error(
+            "Le projet n'est pas faisable en l'état. Réinitialise-le, ajuste le cahier des charges (durée, "
+            "budget, périmètre, équipe) puis relance l'étude.",
+            icon=":material/block:",
+        )
+        if st.button(
+            "Réinitialiser et revoir le cahier des charges",
+            type="primary",
+            icon=":material/restart_alt:",
+        ):
+            reinitialiser_projet(mem)
+            st.switch_page(PAGE_CAHIER)
+    else:
+        st.warning(
+            "Le Chef de projet n'a pas tranché clairement. Lis la synthèse, puis décide avec ton équipe.",
+            icon=":material/help:",
+        )
+        choix = st.columns(2)
+        if choix[0].button(
+            "C'est faisable : démarrer la gestion de projet",
+            type="primary",
+            icon=":material/rocket_launch:",
+            use_container_width=True,
+        ):
+            decider(mem, "go")
+            st.switch_page(PAGE_GESTION)
+        if choix[1].button(
+            "Pas faisable : réinitialiser", icon=":material/restart_alt:", use_container_width=True
+        ):
+            reinitialiser_projet(mem)
+            st.switch_page(PAGE_CAHIER)
+
+
+# ================================================================== Plan du projet
+
+
+def carte_mission(c: dict, case: dict | None) -> None:
+    with st.container(border=True):
+        tete = st.columns([6, 1], vertical_alignment="center")
+        tete[0].markdown(f"#### {c['titre']}")
+        if tete[1].button(
+            "Refaire",
+            key=f"refaire_{c['cle']}",
+            type="tertiary",
+            icon=":material/refresh:",
+            help=f"Redemander cette sous-tâche au sous-agent {c['sous_agent']}",
+        ):
+            st.session_state.lancer = c["cle"]
+            st.switch_page(PAGE_FAISA)
+        if not case:
+            st.caption(f"{c['sous_agent']} · pas encore traité")
+            return
+        details = [c["sous_agent"], case["date"]]
+        if case.get("lus"):
+            details.append("s'appuie sur " + ", ".join(sans_emoji(t) for t in case["lus"]))
+        st.caption(" · ".join(details))
+        if case["alerte"]:
+            st.warning(case["alerte"])
+        st.markdown(propre(case["texte"]))
+        if case["sources"]:
+            st.caption(_("Sources :") + " " + " · ".join(dict.fromkeys(case["sources"])))
+
+
+RUBRIQUES_PROJET = ["Plan", "Charte", "Gantt", "WBS", "Outils"]
+
+
+def page_gestion() -> None:
+    mem = memoire.charger()
+    nom = mem["projet"].get("nom", "")
+    etape(3, "Projet" + (f" : {nom}" if nom else ""))
+    ph = gestion.phase(mem)
+    if ph < 3:
+        if ph == 0:
+            verrou(
+                "Écris d'abord le cahier des charges.", PAGE_CAHIER, "Étape 1 : cahier des charges"
+            )
+        else:
+            verrou(
+                "La gestion de projet s'ouvre quand l'étude de faisabilité conclut que le projet est faisable.",
+                PAGE_FAISA,
+                "Étape 2 : étude de faisabilité",
+            )
+        return
+    f = mem.get("faisabilite") or gestion.decision_etude(mem["synthese"])
+    if not f.get("demarre"):  # 1re ouverture : Gantt et risques de départ
+        gestion.demarrer_gestion(mem)
+        mem["faisabilite"] = {**f, "demarre": date.today().isoformat()}
+        memoire.noter(mem, "Chef de projet", "Gestion de projet démarrée")
+        memoire.sauver(mem)
+    st.markdown(
+        '<p class="aipm-muted">Construit à partir de l\'étude de faisabilité et de la base de connaissances '
+        "de Mêtis (fiches vérifiées, avec leurs sources). Tout se modifie.</p>",
+        unsafe_allow_html=True,
+    )
+    if demande := st.session_state.pop("rubrique_projet_demandee", None):
+        st.session_state.rubrique_projet = demande
+    st.session_state.setdefault("rubrique_projet", "Plan")
+    rubrique = (
+        st.segmented_control(
+            "Rubrique", RUBRIQUES_PROJET, key="rubrique_projet", label_visibility="collapsed"
+        )
+        or "Plan"
+    )
+    {
+        "Plan": rubrique_plan,
+        "Charte": rubrique_charte,
+        "Gantt": rubrique_gantt,
+        "WBS": rubrique_wbs,
+        "Outils": rubrique_outils,
+    }[rubrique](mem, nom)
+
+
+def rubrique_plan(mem: dict, nom: str) -> None:
+    faites, total = avancement(mem)
+    st.progress(faites / total, text=f"{faites} sous-tâches sur {total} traitées par l'étude")
+    with st.container(border=True):
+        entete("Chef de projet", "Synthèse et prochaines étapes")
+        st.markdown(agents_en_gras(mem["synthese"]))
+
+    domaines = [(d, a) for d, a in DOMAINES if a not in memoire.inactifs(mem)]
+    onglets = st.tabs(
+        [
+            f"{domaine}  ({sum(c['cle'] in mem['tableau'] for c in CASES if c['agent'] == agent and tache_active(mem, c['cle']))}/"
+            f"{sum(c['agent'] == agent and tache_active(mem, c['cle']) for c in CASES)})"
+            for domaine, agent in domaines
+        ]
+    )
+    for onglet, (_, agent) in zip(onglets, domaines):
+        with onglet:
+            entete(agent, ROLES.get(agent, ""))
+            if bilan := mem.get("bilans", {}).get(agent):
+                with st.container(border=True):
+                    st.caption(f"Bilan du sous-chef ({agent})")
+                    st.markdown(bilan)
+            for c in CASES:
+                if c["agent"] == agent and tache_active(mem, c["cle"]):
+                    carte_mission(c, mem["tableau"].get(c["cle"]))
+            coupees = [
+                c["titre"] for c in CASES if c["agent"] == agent and not tache_active(mem, c["cle"])
+            ]
+            if coupees:
+                st.caption(
+                    "Sous-tâche(s) désactivée(s) pour ce projet : "
+                    + ", ".join(coupees)
+                    + ". Réactive-les dans la barre de gauche (L'équipe)."
+                )
+
+    st.write("")
+    bas = st.columns([1, 1, 1, 1])
+    with bas[0]:
+        telecharger_plan(mem, nom)
+    with bas[1]:
+        bouton_word(mem, nom, key="word_plan")
+    with bas[2].popover("Journal des agents", icon=":material/history:", use_container_width=True):
+        journal(mem, 30)
+    bas[3].button(
+        "Poser une question",
+        icon=":material/forum:",
+        on_click=ouvrir_chat,
+        use_container_width=True,
+    )
+
+
+def rubrique_charte(mem: dict, nom: str) -> None:
+    st.markdown(
+        "<p class=\"aipm-muted\">La charte rassemble ce que l'équipe s'engage à faire : le cahier des "
+        "charges, le verdict de l'étude, les jalons du Gantt, les risques principaux et les décisions "
+        "prises. Elle se met à jour toute seule.</p>",
+        unsafe_allow_html=True,
+    )
+    texte = gestion.charte(mem, _)
+    with st.container(border=True):
+        st.markdown(texte)
+    st.download_button(
+        "Télécharger la charte (Markdown)",
+        texte,
+        file_name=f"charte_{(nom or 'projet').replace(' ', '_')}.md",
+        mime="text/markdown",
+        icon=":material/download:",
+    )
+
+
+def rubrique_wbs(mem: dict, nom: str) -> None:
+    st.markdown(
+        '<p class="aipm-muted">Le découpage du travail (WBS) : le projet, ses 6 phases (celles du Gantt) et '
+        "les lots de chaque phase, tirés de la base de connaissances (fiches planning, méthodes de travail, "
+        "MVP). ✓ : lot déjà préparé par l'étude de faisabilité.</p>",
+        unsafe_allow_html=True,
+    )
+    lignes = [
+        {
+            **l,
+            "intitule": l["intitule"] if l["niveau"] == 1 else _(l["intitule"]),
+            "livrable": _(l["livrable"]),
+        }
+        for l in gestion.wbs(mem)
+    ]
+    c = THEME["css"]
+    st.graphviz_chart(
+        gestion.wbs_dot(lignes, bord=c["accent"], texte=c["fort"], fond=c["carte"]),
+        use_container_width=True,
+    )
+    st.dataframe(
+        [
+            {
+                "Code": l["code"],
+                "Lot": ("    " * (l["niveau"] - 1)) + l["intitule"],
+                "Livrable": l["livrable"],
+                "Responsable": _(l["responsable"]),
+                "Statut": _(l["statut"]),
+                "Préparé par l'étude": "✓" if l.get("etude") else "",
+            }
+            for l in lignes
+        ],
+        hide_index=True,
+        use_container_width=True,
+    )
+    st.download_button(
+        "Télécharger le WBS (CSV)",
+        gestion.wbs_csv(gestion.wbs(mem)),
+        file_name=f"wbs_{(nom or 'projet').replace(' ', '_')}.csv",
+        mime="text/csv",
+        icon=":material/download:",
+    )
+
+
+def rubrique_outils(mem: dict, nom: str) -> None:
+    section_jira(mem, nom)
+
+    st.subheader("Slack")
+    texte = slack.message(mem)
+    if msg := st.session_state.pop("slack_msg", None):
+        getattr(st, msg[0])(msg[1])
+    if slack.configure():
+        if st.button(
+            "Envoyer le point d'avancement dans Slack", type="primary", icon=":material/send:"
+        ):
+            try:
+                slack.envoyer(texte)
+            except slack.SlackErreur as e:
+                st.session_state.slack_msg = ("error", str(e))
+            else:
+                memoire.noter(mem, "Slack", "Point d'avancement envoyé")
+                memoire.sauver(mem)
+                st.session_state.slack_msg = (
+                    "success",
+                    "Message envoyé dans le canal Slack de l'équipe.",
+                )
+            st.rerun()
+    else:
+        st.caption(
+            "Pour poster directement dans le canal de l'équipe, crée un webhook entrant Slack "
+            "(api.slack.com/messaging/webhooks) et ajoute dans `.env` : `AIPM_SLACK_WEBHOOK`. En "
+            "attendant, copie le message ci-dessous."
+        )
+    st.code(texte, language=None, wrap_lines=True)
+
+    st.subheader("Google Agenda")
+    st.download_button(
+        "Fichier agenda (.ics) : tâches et jalons",
+        agenda.ics(mem),
+        file_name=f"agenda_{(nom or 'projet').replace(' ', '_')}.ics",
+        mime="text/calendar",
+        icon=":material/calendar_month:",
+    )
+    st.caption(
+        "Dans Google Agenda : Paramètres > Importer et exporter > Importer. Le fichier marche aussi avec "
+        "Outlook et l'agenda du téléphone. Ou ajoute les jalons un par un :"
+    )
+    for j in agenda.jalons(mem):
+        ligne = st.columns([1, 4, 2], vertical_alignment="center")
+        ligne[0].markdown(f"**{j['jour']:%d/%m/%Y}**")
+        ligne[1].markdown(
+            f"{_(j['titre'].split(' : ', 1)[1]) if ' : ' in j['titre'] else j['titre']} "
+            f"<span class='aipm-muted'>· {_(j['tache'])}</span>",
+            unsafe_allow_html=True,
+        )
+        ligne[2].link_button(
+            "Ajouter à Google Agenda", j["lien"], icon=":material/event:", use_container_width=True
+        )
+
+
+# ================================================================== 3. Questions
+def chatbot() -> None:
+    """Assistant flottant, en bas à droite de toutes les pages : il s'ouvre et se ferme d'un clic,
+    et le bon agent répond à la question pour le projet ouvert."""
+    ouvert = st.session_state.get("chat_ouvert", False)
+    with st.container(key="chatbot_bouton"):
+        st.button(
+            "Fermer" if ouvert else "Une question ?",
+            key="chatbot_ouvrir",
+            type="primary",
+            icon=":material/close:" if ouvert else ":material/forum:",
+            on_click=basculer_chat,
+            help="L'assistant : pose une question, le bon agent répond pour ton projet.",
+        )
+    if ouvert:
+        with st.container(key="chatbot_panneau"):
+            chatbot_contenu()
+
+
+def chatbot_contenu() -> None:
+    mem = memoire.charger()
+    nom = mem["projet"].get("nom", "")
+    eteints = memoire.inactifs(mem)
+    agents = [a for a in agents_disponibles() if a.nom not in eteints]
+    if st.session_state.get("force") in eteints:
+        st.session_state.force = "Automatique"
+    tete = st.columns([2.4, 2.4, 0.7], vertical_alignment="center")
+    tete[0].markdown("**Assistant Mêtis**")
+    tete[1].selectbox(
+        "Qui répond ?",
+        ["Automatique"] + [a.nom for a in agents],
+        key="force",
+        label_visibility="collapsed",
+        help="Automatique : le Chef de projet choisit le bon agent selon ta question.",
+    )
+    if tete[2].button(
+        "",
+        key="chat_effacer",
+        icon=":material/delete_sweep:",
+        type="tertiary",
+        help="Effacer la conversation",
+        disabled=not st.session_state.messages,
+    ):
+        st.session_state.messages = []
+        st.rerun()
+    st.markdown(
+        '<p class="aipm-muted" style="font-size:.85rem;margin:-.3rem 0 .2rem">'
+        + (
+            f"Les agents répondent pour <b>{nom or 'ton projet'}</b>. Tu peux enchaîner : « et pour le budget ? »"
+            if mem["projet"]
+            else "Astuce : écris d'abord le cahier des charges pour des réponses adaptées."
+        )
+        + "</p>",
+        unsafe_allow_html=True,
+    )
+    fil = st.container(height=400, border=False)
+    with fil:
+        if st.session_state.get("demo"):
+            deja = {m["question"] for m in st.session_state.messages}
+            with st.expander(
+                "Scénario de démo",
+                icon=":material/slideshow:",
+                expanded=len(deja & {q for q, _ in DEMO}) < len(DEMO),
+            ):
+                for i, (q, montre) in enumerate(DEMO, 1):
+                    c1, c2 = st.columns([5, 1], vertical_alignment="center")
+                    c1.markdown(
+                        f"**{i}.** {q}  \n<span class='aipm-muted' style='font-size:.85rem'>{montre}</span>",
+                        unsafe_allow_html=True,
+                    )
+                    if c2.button(
+                        "Poser" if q not in deja else "Refaire",
+                        key=f"demo_{i}",
+                        use_container_width=True,
+                    ):
+                        st.session_state.question_exemple = q
+                        st.rerun()
+                if st.button("Quitter le mode démo", type="tertiary"):
+                    st.session_state.demo = False
+                    st.rerun()
+        elif not st.session_state.messages:
+            exemples = [
+                q.format(nom=nom)
+                for a, q in (QUESTIONS_PROJET if nom else QUESTIONS).items()
+                if a not in eteints
+            ]
+            st.caption("Exemples")
+            for i, q in enumerate(exemples):
+                if st.button(q, key=f"ex_{i}", use_container_width=True):
+                    st.session_state.question_exemple = q
+                    st.rerun()
+
+        for idx, msg in enumerate(st.session_state.messages):
+            with st.chat_message("user", avatar=":material/person:"):
+                st.markdown(msg["question"])
+            with st.chat_message("assistant", avatar=":material/hub:"):
+                if msg.get("compris"):
+                    st.caption(msg["compris"])
+                if msg.get("note"):
+                    st.info(msg["note"])
+                for r in msg["reponses"]:
+                    afficher_reponse(idx, r, msg["question"])
+
+    dictee = micro("dictee_questions")
+    question = (
+        st.chat_input(
+            "Écris ta question… Ex. : combien va me coûter mon projet ?", key="chat_question"
+        )
+        or st.session_state.pop("question_exemple", None)
+        or dictee
+    )
+    if not question:
+        return
+    with fil:
+        with st.chat_message("user", avatar=":material/person:"):
+            st.markdown(question)
+        with st.chat_message("assistant", avatar=":material/hub:"):
+            # Mémoire : les décisions dites dans la question sont retenues AVANT de répondre,
+            # pour que les agents en tiennent compte dès maintenant (et aux prochaines questions).
+            # En anglais, la question est ramenée en mots français pour choisir l'agent et chercher
+            # dans les fiches ; le modèle reçoit la question d'origine et répond en anglais.
+            question_fr = langue.vers_francais(question)
+            retenus = [f for f in memoire.extraire_faits(question_fr) if memoire.retenir(mem, f)]
+            if retenus and mem["projet"]:
+                memoire.sauver(mem)
+                st.session_state.message_flash = "Retenu pour ce projet : " + " ; ".join(retenus)
+            contexte = contexte_question(mem)
+            force = st.session_state.get("force", "Automatique")
+            # Agent d'accueil : déchiffre le message, reconnaît l'intention, choisit l'agent
+            g = aiguiller(question_fr, None if force == "Automatique" else force, eteints)
+            choisis, claire = g.agents, g.question or question_fr
+            compris = (
+                f"Compris : {g.compris}."
+                if g.compris
+                else (f"Compris : « {g.question} »" if g.question else "")
+            )
+            if langue.anglais():
+                compris = ""  # la reformulation française n'aiderait pas le lecteur
+            if compris:
+                st.caption(compris)
+            ecartes = [a.nom for a in choisis if a.nom in eteints]
+            choisis = [a for a in choisis if a.nom not in eteints]
+            note = ""
+            if ecartes and not choisis:
+                note = (
+                    f"Cette question relève du {' et du '.join(ecartes)}, désactivé pour ce projet "
+                    "(barre de gauche, « L'équipe »). Le Chef de projet répond à sa place."
+                )
+                st.info(note)
+                choisis = [a for a in agents_disponibles() if a.nom == memoire.TOUJOURS_ACTIF]
+            # Même calcul chez deux agents (cotisations : Comptable et Juriste) : un seul le fait
+            if (
+                len(avec_outil := [a for a in choisis if calculer(a.outils, question_fr, contexte)])
+                > 1
+            ):
+                choisis = [a for a in choisis if a not in avec_outil[1:]]
+            reponses = [] if choisis else [reponse_hors_sujet(question_fr)]
+            if len(choisis) > 1:
+                memoire.noter(
+                    mem,
+                    "Chef de projet",
+                    "partage la question entre " + " et ".join(a.nom for a in choisis),
+                )
+            for agent in choisis:
+                entete(agent.nom, "écrit…")
+                reponses.append(
+                    lancer_agent(
+                        agent,
+                        claire,
+                        contexte,
+                        mem,
+                        g.sous_agent if len(choisis) == 1 and agent in g.agents else None,
+                        originale=question if langue.anglais() else None,
+                    )
+                )
+            memoire.sauver(mem)
+            st.session_state.messages.append(
+                {"question": question, "reponses": reponses, "note": note, "compris": compris}
+            )
+            st.rerun()
+
+
+# ================================================================== comptes : connexion et administration
+def utilisateur() -> dict | None:
+    return st.session_state.get("utilisateur")
+
+
+def est_admin() -> bool:
+    return bool(utilisateur()) and utilisateur()["role"] == "admin"
+
+
+def _dossier_session():
+    """Chaque compte travaille dans son propre dossier de projets."""
+    u = utilisateur()
+    return comptes.dossier(u["identifiant"]) if u else comptes.DOSSIERS / "_personne"
+
+
+memoire.choisir_dossier(_dossier_session)
+
+
+def tableau_traduit(lignes: list[dict], champs: tuple, options=()) -> tuple[list[dict], callable]:
+    """Pour un tableau modifiable : les valeurs françaises de ces colonnes s'affichent dans la langue
+    choisie, et `retour` remet en français ce qui revient du tableau (le projet reste enregistré en français)."""
+    if not langue.anglais():
+        return lignes, lambda edites: edites
+    connus = {l[c] for l in lignes for c in champs if isinstance(l.get(c), str)} | set(options)
+    inverse = {_(v): v for v in connus}
+
+    def changer(liste, f):
+        return [{**l, **{c: f(l[c]) for c in champs if isinstance(l.get(c), str)}} for l in liste]
+
+    return changer(lignes, _), lambda edites: changer(edites, lambda v: inverse.get(v, v))
+
+
+def se_deconnecter() -> None:
+    theme, choix_langue = st.session_state.get("theme"), st.session_state.get("langue")
+    st.session_state.clear()
+    st.session_state.theme, st.session_state.langue = theme, choix_langue
+
+
+def changer_langue() -> None:
+    st.session_state.langue = "en" if st.session_state.get("langue") == "fr" else "fr"
+    garder_preference("langue", st.session_state.langue)
+
+
+def selecteur_theme() -> None:
+    """Icône palette fixée en haut à droite : le thème se change depuis n'importe quelle page."""
+    st.markdown(
+        "<style>.st-key-theme_haut {position:fixed; top:.55rem; right:3.6rem; z-index:999991; "
+        "width:auto !important;} .st-key-theme_haut button {padding:.25rem .6rem; min-height:2.2rem;}"
+        "</style>",
+        unsafe_allow_html=True,
+    )
+    autre = "en" if langue.actuelle() == "fr" else "fr"
+    st.markdown(
+        "<style>.st-key-langue_haut {position:fixed; top:.55rem; right:6.9rem; z-index:999991; "
+        "width:auto !important;} .st-key-langue_haut button {padding:.25rem .6rem; min-height:2.2rem; "
+        "font-weight:600; letter-spacing:.04em;}"
+        "</style>",
+        unsafe_allow_html=True,
+    )
+    with st.container(key="langue_haut"):
+        st.button(
+            autre.upper(),
+            on_click=changer_langue,
+            key="bouton_langue",
+            help="Passer en anglais" if autre == "en" else "Passer en français",
+        )
+    with st.container(key="theme_haut"):
+        with st.popover("", icon=":material/palette:", help="Changer le thème"):
+            st.radio(
+                "Thème",
+                list(THEMES),
+                key="theme",
+                on_change=changer_theme,
+                captions=[THEMES[t].get("detail", "") for t in THEMES],
+            )
+
+
+def page_connexion() -> None:
+    """Deux accès (utilisateur / admin), chacun avec « Se connecter » et « Créer un compte »."""
+    st.markdown(
+        '<style>[data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"], '
+        '[data-testid="stExpandSidebarButton"] {display:none}</style>',
+        unsafe_allow_html=True,
+    )
+    selecteur_theme()
+    centre = st.columns([1, 1.4, 1])[1]
+    centre.image(str(LOGOS / THEME["logo"]), width=320)
+    acces = (
+        centre.segmented_control(
+            "Accès",
+            ["Utilisateur", "Admin"],
+            default="Utilisateur",
+            key="acces",
+            label_visibility="collapsed",
+            width="stretch",
+        )
+        or "Utilisateur"
+    )
+    admin = acces == "Admin"
+    centre.caption(
+        "Gère les comptes et suit les projets de tous."
+        if admin
+        else "Prépare ton projet avec l'équipe d'agents."
+    )
+    connexion, inscription = centre.tabs(["Se connecter", "Créer un compte"])
+
+    with connexion.form(f"connexion_{acces}"):
+        ident = st.text_input("Identifiant", key=f"cx_id_{acces}")
+        mdp = st.text_input("Mot de passe", type="password", key=f"cx_mdp_{acces}")
+        if st.form_submit_button(
+            "Se connecter" + (" en admin" if admin else ""),
+            type="primary",
+            icon=":material/login:",
+            use_container_width=True,
+        ):
+            compte = comptes.connecter(ident, mdp)
+            if not compte:
+                time.sleep(1)  # ralentit qui essaierait des mots de passe au hasard
+                st.error("Identifiant ou mot de passe incorrect.")
+            elif admin and compte["role"] != "admin":
+                st.error("Ce compte n'a pas l'accès admin. Utilise l'accès Utilisateur.")
+            else:
+                st.session_state.utilisateur = compte
+                st.rerun()
+
+    if admin and comptes.nb_admins():
+        inscription.info(
+            "Un administrateur existe déjà. Pour avoir l'accès admin, crée un compte "
+            "utilisateur et demande-lui de te passer administrateur (page Administration).",
+            icon=":material/lock:",
+        )
+        return
+    if admin:
+        inscription.caption(
+            "Aucun administrateur pour l'instant : ce compte sera le premier. "
+            "Les projets déjà enregistrés sur ce PC lui seront rattachés."
+        )
+    with inscription.form(f"inscription_{acces}", clear_on_submit=False):
+        nom = st.text_input("Ton nom", placeholder="Ex. : Nour", key=f"in_nom_{acces}")
+        ident = st.text_input(
+            "Identifiant",
+            placeholder="Ex. : nour",
+            key=f"in_id_{acces}",
+            help="Sert à se connecter : lettres sans accent, chiffres, « . », « - » ou « _ ».",
+        )
+        mdp = st.text_input(
+            "Mot de passe",
+            type="password",
+            key=f"in_mdp_{acces}",
+            help=f"Au moins {comptes.MDP_MIN} caractères.",
+        )
+        mdp2 = st.text_input("Confirme le mot de passe", type="password", key=f"in_mdp2_{acces}")
+        if st.form_submit_button(
+            "Créer mon compte" + (" admin" if admin else ""),
+            type="primary",
+            icon=":material/person_add:",
+            use_container_width=True,
+        ):
+            if mdp != mdp2:
+                st.error("Les deux mots de passe ne sont pas les mêmes.")
+            else:
+                try:
+                    comptes.creer(ident, nom, mdp, "admin" if admin else "utilisateur")
+                except comptes.ErreurCompte as e:
+                    st.error(str(e))
+                else:
+                    st.session_state.utilisateur = comptes.connecter(ident, mdp)
+                    st.rerun()
+
+
+def _appliquer(action, *args, succes: str) -> None:
+    try:
+        action(*args)
+    except comptes.ErreurCompte as e:
+        st.error(str(e))
+    else:
+        st.session_state.message_flash = succes
+        st.rerun()
+
+
+def page_admin() -> None:
+    if not est_admin():
+        st.error("Cette page est réservée aux administrateurs.")
+        return
+    st.title("Administration")
+    st.markdown(
+        "<div class=\"aipm-muted\">Les comptes de l'appli et l'avancement de chacun. Tout reste sur "
+        "ce PC (data/comptes.json) ; les mots de passe sont chiffrés.</div>",
+        unsafe_allow_html=True,
+    )
+    st.write("")
+    tous = comptes.lister()
+    projets = {c["identifiant"]: comptes.projets_de(c["identifiant"]) for c in tous}
+    termines = sum(
+        1
+        for liste_p in projets.values()
+        for p in liste_p
+        if (a := avancement(p["memoire"]))[0] == a[1]
+    )
+    m = st.columns(4)
+    m[0].metric("Comptes", len(tous))
+    m[1].metric("Administrateurs", sum(c["role"] == "admin" for c in tous))
+    m[2].metric("Projets", sum(len(v) for v in projets.values()))
+    m[3].metric("Plans complets", termines)
+
+    st.subheader("Comptes")
+    moi = utilisateur()["identifiant"]
+    for c in tous:
+        ident = c["identifiant"]
+        with st.container(border=True):
+            col = st.columns([3.2, 1.6, 1.4, 1.2], vertical_alignment="center")
+            col[0].markdown(f"**{c['nom']}** · `{ident}`" + (" · toi" if ident == moi else ""))
+            col[0].caption(
+                f"Créé le {c.get('cree', '?')} · dernière connexion : "
+                f"{c.get('derniere_connexion') or 'jamais'}"
+            )
+            couleur = "var(--aipm-accent)" if c["role"] == "admin" else "var(--aipm-muted)"
+            col[1].markdown(
+                f'<span class="aipm-badge"><span class="aipm-pt" style="background:{couleur}"></span>'
+                f"{comptes.ROLES[c['role']]}</span>",
+                unsafe_allow_html=True,
+            )
+            col[2].caption(f"{len(projets[ident])} projet(s)")
+            with col[3].popover("Gérer", icon=":material/settings:", use_container_width=True):
+                role = st.radio(
+                    "Rôle",
+                    list(comptes.ROLES),
+                    format_func=comptes.ROLES.get,
+                    key=f"adm_role_{ident}",
+                    index=list(comptes.ROLES).index(c["role"]),
+                    horizontal=True,
+                )
+                if st.button(
+                    "Changer le rôle", key=f"adm_brole_{ident}", disabled=role == c["role"]
+                ):
+                    _appliquer(comptes.changer_role, ident, role, succes=f"Rôle de {ident} changé.")
+                st.divider()
+                mdp = st.text_input("Nouveau mot de passe", type="password", key=f"adm_mdp_{ident}")
+                if st.button(
+                    "Réinitialiser le mot de passe", key=f"adm_bmdp_{ident}", disabled=not mdp
+                ):
+                    _appliquer(
+                        comptes.changer_mdp, ident, mdp, succes=f"Mot de passe de {ident} changé."
+                    )
+                st.divider()
+                if ident == moi:
+                    st.caption("Tu ne peux pas supprimer ton propre compte.")
+                else:
+                    avec = st.checkbox(
+                        "Supprimer aussi ses projets", value=True, key=f"adm_proj_{ident}"
+                    )
+                    sur = st.checkbox(
+                        f"Je confirme la suppression de {ident}", key=f"adm_sur_{ident}"
+                    )
+                    if st.button(
+                        "Supprimer le compte",
+                        key=f"adm_bsup_{ident}",
+                        type="primary",
+                        disabled=not sur,
+                    ):
+                        _appliquer(
+                            comptes.supprimer, ident, avec, succes=f"Compte {ident} supprimé."
+                        )
+            if projets[ident]:
+                with st.expander("Ses projets"):
+                    for p in projets[ident]:
+                        faites, total = avancement(p["memoire"])
+                        a, b = st.columns([3, 2], vertical_alignment="center")
+                        a.markdown(
+                            f"**{p['nom']}**  \n<span class='aipm-muted'>mis à jour le {p['maj'] or '?'}"
+                            "</span>",
+                            unsafe_allow_html=True,
+                        )
+                        b.progress(faites / total, text=f"{faites}/{total} sous-tâches")
+
+    st.subheader("Disposition de l'interface")
+    st.markdown(
+        '<div class="aipm-muted">Glisse un élément à la souris pour changer sa place. L\'ordre est '
+        "enregistré dès que tu le lâches et s'applique à tous les comptes.</div>",
+        unsafe_allow_html=True,
+    )
+    with st.container(border=True):
+        for zone in ZONES:
+            editeur_zone(zone)
+        st.button(
+            "Rétablir l'ordre d'origine",
+            icon=":material/restart_alt:",
+            on_click=retablir_disposition,
+        )
+
+    st.subheader("Créer un compte")
+    with st.form("nouveau_compte", clear_on_submit=True):
+        a, b = st.columns(2)
+        nom = a.text_input("Nom", placeholder="Ex. : Sarah")
+        ident = b.text_input("Identifiant", placeholder="Ex. : sarah")
+        mdp = a.text_input(
+            "Mot de passe provisoire",
+            type="password",
+            help="Donne-le à la personne : elle pourra le changer dans « Mon compte ».",
+        )
+        role = b.radio(
+            "Rôle", list(comptes.ROLES), format_func=comptes.ROLES.get, index=1, horizontal=True
+        )
+        if st.form_submit_button("Créer le compte", type="primary", icon=":material/person_add:"):
+            _appliquer(
+                comptes.creer,
+                ident,
+                nom,
+                mdp,
+                role,
+                succes=f"Compte {comptes.normaliser(ident)} créé.",
+            )
+
+
+# ================================================================== modules de gestion (fusion)
+# Gantt (PMA_Project + Mêtis), Jira (aipm-rag), risques (PMA_Project), tableau de bord.
+def _sans_projet(quoi: str) -> bool:
+    mem = memoire.charger()
+    if mem["projet"]:
+        return False
+    st.info(f"Décris d'abord ton projet : {quoi} se construit à partir de sa fiche.")
+    st.button(
+        "Décrire mon projet",
+        icon=":material/arrow_forward:",
+        on_click=aller_rubrique,
+        args=("cahier", "Description"),
+        key=f"decrire_{quoi}",
+    )
+    return True
+
+
+def rubrique_gantt(mem: dict, nom: str) -> None:
+    if not mem.get("gantt"):
+        duree = mem["projet"].get("duree") or "3 mois par défaut"
+        st.markdown(
+            f"<p class='aipm-muted'>Mêtis répartit les 6 étapes d'un projet sur sa durée ({duree}), "
+            "à partir d'aujourd'hui. Tu pourras ensuite tout modifier.</p>",
+            unsafe_allow_html=True,
+        )
+        if st.button(
+            "Créer le Gantt de mon projet", type="primary", icon=":material/view_timeline:"
+        ):
+            mem["gantt"] = gestion.gantt_initial(mem["projet"])
+            memoire.noter(mem, "Gantt", "Gantt créé à partir de la durée du projet")
+            memoire.sauver(mem)
+            st.rerun()
+        return
+
+    av = gestion.avancement_gantt(mem["gantt"])
+    m = st.columns(4)
+    m[0].metric("Tâches", av["total"])
+    m[1].metric("Terminées", av["terminees"])
+    m[2].metric("En cours", av["en_cours"])
+    m[3].metric("En retard", len(av["retard"]))
+    if av["retard"]:
+        st.warning(
+            "En retard : " + ", ".join(f"{t['num']} {t['tache']}" for t in av["retard"]),
+            icon=":material/schedule:",
+        )
+
+    valides = gestion.taches_valides(mem["gantt"])
+    if valides:
+        import altair as alt
+        import pandas as pd
+
+        df = pd.DataFrame(
+            [
+                {
+                    "Tâche": f"{t['num']} {_(t['tache'])}",
+                    "Début": pd.Timestamp(t["debut"]),
+                    "Fin": pd.Timestamp(t["fin"]) + pd.Timedelta(days=1),
+                    "Statut": _(t.get("statut", "À faire")),
+                    "Responsable": _(t.get("responsable", "")),
+                }
+                for t in valides
+            ]
+        )
+        ordre_taches = list(df["Tâche"])
+        barres = (
+            alt.Chart(df)
+            .mark_bar(cornerRadius=5, height=22)
+            .encode(
+                x=alt.X("Début:T", title=None, axis=alt.Axis(format="%d/%m")),
+                x2="Fin:T",
+                y=alt.Y("Tâche:N", sort=ordre_taches, title=None, axis=alt.Axis(labelLimit=320)),
+                color=alt.Color(
+                    "Statut:N",
+                    scale=alt.Scale(
+                        domain=[_(s) for s in gestion.STATUTS_TACHE],
+                        range=["#9aa3b2", "#e8b75a", "#7cc6a2"],
+                    ),
+                    legend=alt.Legend(orient="top", title=None),
+                ),
+                tooltip=[
+                    "Tâche",
+                    alt.Tooltip("Début:T", format="%d/%m/%Y"),
+                    "Statut",
+                    "Responsable",
+                ],
+            )
+        )
+        auj = (
+            alt.Chart(pd.DataFrame({"x": [pd.Timestamp(date.today())]}))
+            .mark_rule(strokeDash=[4, 4], color="#e39ab9")
+            .encode(x="x:T")
+        )
+        st.altair_chart(
+            (barres + auj).properties(height=46 * len(df) + 40), use_container_width=True
+        )
+        st.caption("La ligne pointillée marque aujourd'hui.")
+
+    st.subheader("Modifier les tâches")
+    lignes = [
+        {
+            **t,
+            "debut": date.fromisoformat(t["debut"][:10]) if t.get("debut") else None,
+            "fin": date.fromisoformat(t["fin"][:10]) if t.get("fin") else None,
+        }
+        for t in mem["gantt"]
+    ]
+    lignes, retour = tableau_traduit(
+        lignes, ("tache", "statut", "responsable", "jalon"), gestion.STATUTS_TACHE
+    )
+    edite = st.data_editor(
+        lignes,
+        num_rows="dynamic",
+        use_container_width=True,
+        key="gantt_edit",
+        column_order=["num", "tache", "debut", "fin", "responsable", "statut", "jalon", "jira"],
+        column_config={
+            "num": st.column_config.TextColumn("N°", width="small"),
+            "tache": st.column_config.TextColumn("Tâche", required=True, width="large"),
+            "debut": st.column_config.DateColumn("Début", format="DD/MM/YYYY", required=True),
+            "fin": st.column_config.DateColumn("Fin", format="DD/MM/YYYY", required=True),
+            "responsable": st.column_config.TextColumn("Responsable"),
+            "statut": st.column_config.SelectboxColumn(
+                "Statut", options=[_(s) for s in gestion.STATUTS_TACHE], required=True
+            ),
+            "jalon": st.column_config.TextColumn("Jalon (fin d'étape)"),
+            "jira": st.column_config.TextColumn("Ticket Jira", disabled=True, width="small"),
+        },
+    )
+    b = st.columns([1, 1, 2])
+    if b[0].button("Enregistrer", type="primary", icon=":material/save:", use_container_width=True):
+        propres = []
+        for i, t in enumerate(retour(edite), start=1):
+            if not t.get("tache") or not t.get("debut") or not t.get("fin"):
+                continue
+            propres.append(
+                {
+                    "num": t.get("num") or f"{i:02d}",
+                    "tache": t["tache"],
+                    "debut": str(t["debut"])[:10],
+                    "fin": str(t["fin"])[:10],
+                    "responsable": t.get("responsable") or "À définir",
+                    "statut": t.get("statut") or "À faire",
+                    "jalon": t.get("jalon") or "",
+                    **({"jira": t["jira"]} if t.get("jira") else {}),
+                }
+            )
+        avant = mem["gantt"]
+        mem["gantt"] = propres
+        if jira.configure() and any(x.get("jira") for x in propres):
+            faits, refus = jira.pousser_statuts(jira.Jira(), avant, propres)
+            if faits:
+                memoire.noter(mem, "Jira", f"{faits} ticket(s) déplacé(s) dans Jira")
+                st.session_state.jira_msg = ("success", f"{faits} ticket(s) mis à jour dans Jira.")
+            if refus:
+                st.session_state.jira_msg = ("warning", " ; ".join(refus[:3]))
+        memoire.noter(mem, "Gantt", f"Gantt enregistré ({len(propres)} tâches)")
+        memoire.sauver(mem)
+        st.toast("Gantt enregistré.", icon=":material/check:")
+        st.rerun()
+    with b[1].popover("Recommencer", icon=":material/restart_alt:", use_container_width=True):
+        st.caption("Remplace toutes les tâches par le Gantt de départ.")
+        if st.button("Oui, recréer le Gantt", type="primary"):
+            mem["gantt"] = gestion.gantt_initial(mem["projet"])
+            memoire.sauver(mem)
+            st.rerun()
+
+
+def section_jira(mem: dict, nom: str) -> None:
+    """Jira : fichier CSV, ou connecteur direct (porté d'aipm-rag) avec synchronisation des statuts."""
+    st.subheader("Jira")
+    if msg := st.session_state.pop("jira_msg", None):
+        getattr(st, msg[0])(msg[1])
+    j = st.columns([1, 2])
+    j[0].download_button(
+        "Fichier CSV pour Jira",
+        gestion.jira_csv(mem["gantt"], nom),
+        file_name=f"jira_{(nom or 'projet').replace(' ', '_')}.csv",
+        mime="text/csv",
+        icon=":material/download:",
+        use_container_width=True,
+    )
+    if not jira.configure():
+        with j[1]:
+            st.caption(
+                "Import manuel : Jira > Paramètres système > Importation externe > CSV. Pour relier "
+                "directement le Gantt à Jira, ajoute dans `.env` : `AIPM_JIRA_URL` "
+                "(https://ton-equipe.atlassian.net), `AIPM_JIRA_EMAIL`, `AIPM_JIRA_TOKEN` (jeton API "
+                "Atlassian) et, si tu veux, `AIPM_JIRA_PROJET`, puis relance l'appli."
+            )
+            pb = jira.problemes()
+            if any(jira.reglages()[k] for k in ("site", "email", "token")):
+                for champ, quoi in pb.items():
+                    st.caption(f":orange[`{champ}` {quoi}.]")
+        return
+    client = jira.Jira()
+    connexion = st.session_state.get("jira_connexion")
+    if connexion is None:
+        try:
+            connexion = {"nom": client.moi(), "projets": client.projets(), "erreur": ""}
+        except jira.ErreurJira as e:
+            connexion = {"nom": "", "projets": [], "erreur": str(e)}
+        st.session_state.jira_connexion = connexion
+    with j[1]:
+        if connexion["erreur"]:
+            st.error(connexion["erreur"])
+            if st.button("Réessayer", icon=":material/refresh:"):
+                st.session_state.pop("jira_connexion", None)
+                st.rerun()
+            return
+        st.caption(f":green[●] Connecté à **{client.hote}** en tant que {connexion['nom']}.")
+    projets = connexion["projets"]
+    if not projets:
+        st.info(
+            "Ce compte Jira ne voit aucun projet : crée-en un dans Jira, puis clique sur Réessayer."
+        )
+        return
+    cles = [p["cle"] for p in projets]
+    defaut = mem.get("jira_projet") or jira.reglages()["projet"].upper()
+    c = st.columns([2, 1, 1], vertical_alignment="bottom")
+    cle = c[0].selectbox(
+        "Projet Jira",
+        cles,
+        index=cles.index(defaut) if defaut in cles else 0,
+        format_func=lambda k: f"{k} · {next(p['nom'] for p in projets if p['cle'] == k)}",
+    )
+    a_creer = jira.elements_gantt(mem["gantt"])
+    if c[1].button(
+        f"Créer {len(a_creer)} ticket(s)",
+        type="primary",
+        icon=":material/upload:",
+        disabled=not a_creer,
+        use_container_width=True,
+        help="Un ticket par tâche du Gantt qui n'en a pas encore.",
+    ):
+        with st.spinner("Envoi vers Jira…"):
+            n, erreur = jira.envoyer_gantt(client, mem["gantt"], cle)
+        mem["jira_projet"] = cle
+        if n:
+            memoire.noter(mem, "Jira", f"{n} ticket(s) créé(s) dans {cle}")
+        memoire.sauver(mem)
+        st.session_state.jira_msg = (
+            ("error", erreur) if erreur else ("success", f"{n} ticket(s) créé(s) dans {cle}.")
+        )
+        st.rerun()
+    lies = [t for t in mem["gantt"] if t.get("jira")]
+    if c[2].button(
+        "Synchroniser",
+        icon=":material/sync:",
+        disabled=not lies,
+        use_container_width=True,
+        help="Reprend dans le Gantt les statuts et responsables des tickets Jira.",
+    ):
+        try:
+            with st.spinner("Lecture des tickets…"):
+                res = jira.synchroniser(client, mem["gantt"], cle)
+            memoire.noter(
+                mem, "Jira", f"Synchronisation : {len(res['changes'])} statut(s) mis à jour"
+            )
+            memoire.sauver(mem)
+            st.session_state.jira_msg = (
+                "success",
+                f"{res['lus']} ticket(s) lus. "
+                + (
+                    "Changements : " + " ; ".join(res["changes"])
+                    if res["changes"]
+                    else "Le Gantt était déjà à jour."
+                ),
+            )
+        except jira.ErreurJira as e:
+            st.session_state.jira_msg = ("error", str(e))
+        st.rerun()
+    if lies:
+        st.markdown(" · ".join(f"[{t['jira']}]({client.lien(t['jira'])})" for t in lies))
+        st.caption(
+            "Changer un statut dans le tableau puis Enregistrer déplace aussi le ticket dans Jira."
+        )
+
+
+def rubrique_risques(mem: dict) -> None:
+    if _sans_projet("le registre des risques"):
+        return
+    st.markdown(
+        '<p class="aipm-muted">Chaque risque est noté de 1 à 3 en probabilité et en impact ; la criticité '
+        "est leur produit (6 et plus : critique). Mêtis propose les risques courants d'après ta fiche "
+        "projet ; tu les ajustes.</p>",
+        unsafe_allow_html=True,
+    )
+    existants = {r.get("titre") for r in mem.get("risques", [])}
+    nouveaux = [r for r in gestion.risques_suggeres(mem["projet"]) if r["titre"] not in existants]
+    if nouveaux and st.button(
+        f"Ajouter les {len(nouveaux)} risque(s) proposés par Mêtis",
+        icon=":material/auto_awesome:",
+        type="primary" if not mem.get("risques") else "secondary",
+    ):
+        mem["risques"] = mem.get("risques", []) + nouveaux
+        memoire.noter(mem, "Risques", f"{len(nouveaux)} risques proposés ajoutés")
+        memoire.sauver(mem)
+        st.rerun()
+
+    valides = gestion.risques_valides(mem.get("risques", []))
+    if valides:
+        critiques = [
+            r
+            for r in valides
+            if r["niveau"] == "Critique" and r.get("statut") not in ("Résolu", "Accepté")
+        ]
+        m = st.columns(3)
+        m[0].metric("Risques", len(valides))
+        m[1].metric("Ouverts", sum(r.get("statut") in ("Ouvert", "En cours") for r in valides))
+        m[2].metric("Critiques non traités", len(critiques))
+        for r in critiques[:3]:
+            st.error(
+                f"**{_(r['titre'])}** ({_(r['categorie'])}, criticité {r['score']}) : {_(r.get('preventif', ''))}",
+                icon=":material/warning:",
+            )
+
+    lignes = [
+        {**r, "score": gestion.criticite(r.get("probabilite") or 1, r.get("impact") or 1)}
+        for r in mem.get("risques", [])
+    ]
+    lignes, retour = tableau_traduit(
+        lignes,
+        ("titre", "categorie", "statut", "responsable", "preventif", "correctif"),
+        gestion.CATEGORIES + gestion.STATUTS_RISQUE,
+    )
+    edite = st.data_editor(
+        lignes,
+        num_rows="dynamic",
+        use_container_width=True,
+        key="risques_edit",
+        column_order=[
+            "titre",
+            "categorie",
+            "probabilite",
+            "impact",
+            "score",
+            "statut",
+            "responsable",
+            "preventif",
+            "correctif",
+        ],
+        column_config={
+            "titre": st.column_config.TextColumn("Risque", required=True, width="medium"),
+            "categorie": st.column_config.SelectboxColumn(
+                "Catégorie", options=[_(c) for c in gestion.CATEGORIES]
+            ),
+            "probabilite": st.column_config.SelectboxColumn(
+                "Probabilité", options=[1, 2, 3], required=True, help="1 faible, 3 élevée"
+            ),
+            "impact": st.column_config.SelectboxColumn(
+                "Impact", options=[1, 2, 3], required=True, help="1 faible, 3 élevé"
+            ),
+            "score": st.column_config.NumberColumn(
+                "Criticité",
+                disabled=True,
+                help="Probabilité × impact, recalculée à l'enregistrement",
+            ),
+            "statut": st.column_config.SelectboxColumn(
+                "Statut", options=[_(s) for s in gestion.STATUTS_RISQUE]
+            ),
+            "responsable": st.column_config.TextColumn("Responsable"),
+            "preventif": st.column_config.TextColumn("Action préventive", width="large"),
+            "correctif": st.column_config.TextColumn("Action corrective", width="large"),
+        },
+    )
+    if st.button("Enregistrer", type="primary", icon=":material/save:"):
+        propres = []
+        for r in retour(edite):
+            if not r.get("titre"):
+                continue
+            r = {k: v for k, v in r.items() if k != "score"}
+            r.setdefault("categorie", "Autre")
+            r["probabilite"], r["impact"] = (
+                int(r.get("probabilite") or 2),
+                int(r.get("impact") or 2),
+            )
+            r["statut"] = r.get("statut") or "Ouvert"
+            r["source"] = r.get("source") or "Équipe"
+            propres.append(r)
+        mem["risques"] = propres
+        memoire.noter(mem, "Risques", f"Registre enregistré ({len(propres)} risques)")
+        memoire.sauver(mem)
+        st.toast("Registre des risques enregistré.", icon=":material/check:")
+        st.rerun()
+    if valides and est_admin():
+        st.page_link(PAGE_DONNEES, label="Voir la matrice des risques", icon=":material/insights:")
+
+
+def page_donnees() -> None:
+    import altair as alt
+    import pandas as pd
+
+    if not est_admin():
+        st.error("Cette page est réservée aux administrateurs.")
+        return
+    mem = memoire.charger()
+    nom = mem["projet"].get("nom", "")
+    st.title("Tableau de bord" + (f" : {nom}" if nom else ""))
+    if _sans_projet("le tableau de bord"):
+        return
+    from datetime import datetime
+
+    from aipm.feedback import load_feedback
+
+    faites, total = avancement(mem)
+    risques = gestion.risques_valides(mem.get("risques", []))
+    donnees = gestion.donnees_tableau(mem, faites, total, load_feedback())
+    donnees["maj"] = datetime.now().strftime("%H:%M")
+    if langue.anglais():
+        for groupe in ("kpis", "anneaux", "qui", "categories"):
+            for d in donnees[groupe]:
+                d["label"], d["sub"] = _(d["label"]), _(d.get("sub"))
+        for d in donnees["fil"]:
+            d["qui"], d["quoi"] = _(d["qui"]), _(d["quoi"])
+    donnees["langue"] = langue.actuelle()
+    donnees["mots"] = {m: _(m) for m in MOTS_TABLEAU}
+    res = _tableau_bord(
+        data=donnees,
+        key="tableau_bord",
+        on_aller_change=lambda: None,
+        on_actualiser_change=lambda: None,
+    )
+    if res.aller in ("plan", "gantt"):
+        st.session_state.rubrique_projet_demandee = {"plan": "Plan", "gantt": "Gantt"}[res.aller]
+        st.switch_page(PAGE_GESTION)
+    if res.aller == "risques":
+        st.session_state.rubrique_cahier_demandee = "Risques"
+        st.switch_page(PAGE_CAHIER)
+    bas = st.columns([3, 1], vertical_alignment="center")
+    bas[0].caption(
+        "Tableau de bord repris d'AIPM-ECE ; matrice des risques et rapport Word de PMA_Project. "
+        "Clique sur une carte pour ouvrir le module."
+    )
+    with bas[1]:
+        bouton_word(mem, nom, key="word_tableau")
+
+    gauche, droite = st.columns(2)
+    with gauche:
+        st.subheader("Matrice des risques")
+        if risques:
+            cases = pd.DataFrame(
+                [
+                    {
+                        "Probabilité": p,
+                        "Impact": i,
+                        "Criticité": p * i,
+                        "Risques": sum(r["probabilite"] == p and r["impact"] == i for r in risques),
+                        "Noms": ", ".join(
+                            _(r["titre"])
+                            for r in risques
+                            if r["probabilite"] == p and r["impact"] == i
+                        )
+                        or "—",
+                    }
+                    for p in (1, 2, 3)
+                    for i in (1, 2, 3)
+                ]
+            )
+            base = alt.Chart(cases).encode(
+                x=alt.X("Impact:O", title=_("Impact →"), axis=alt.Axis(labelAngle=0)),
+                y=alt.Y("Probabilité:O", sort="descending", title=_("Probabilité →")),
+            )
+            fond = base.mark_rect(cornerRadius=6).encode(
+                color=alt.Color(
+                    "Criticité:Q",
+                    scale=alt.Scale(domain=[1, 9], range=["#7cc6a2", "#e8b75a", "#e07a8b"]),
+                    legend=None,
+                ),
+                tooltip=["Probabilité", "Impact", "Criticité", "Noms"],
+            )
+            texte = base.mark_text(fontSize=20, fontWeight="bold", color="#14171e").encode(
+                text="Risques:Q"
+            )
+            st.altair_chart((fond + texte).properties(height=280), use_container_width=True)
+            st.caption(
+                "Le chiffre de chaque case est le nombre de risques ; survole une case pour leurs noms."
+            )
+        else:
+            st.info("Aucun risque enregistré.")
+            st.button(
+                "Ouvrir la gestion des risques",
+                icon=":material/arrow_forward:",
+                on_click=aller_rubrique,
+                args=("cahier", "Risques"),
+            )
+    with droite:
+        st.subheader("Avancement de l'équipe par service")
+        lignes = []
+        actives = {c["cle"] for c in cases_actives(mem)}
+        for service, agent in SERVICES:
+            cles = [c["cle"] for c in CASES if c["agent"] == agent and c["cle"] in actives]
+            if cles:
+                fait = sum(1 for k in cles if k in mem.get("tableau", {}))
+                lignes += [
+                    {"Service": _(service), "État": _("Terminées"), "Sous-tâches": fait},
+                    {"Service": _(service), "État": _("À faire"), "Sous-tâches": len(cles) - fait},
+                ]
+        if lignes:
+            st.altair_chart(
+                alt.Chart(pd.DataFrame(lignes))
+                .mark_bar(cornerRadius=4)
+                .encode(
+                    x=alt.X("Service:N", title=None, axis=alt.Axis(labelAngle=0)),
+                    y=alt.Y(
+                        "Sous-tâches:Q",
+                        stack=True,
+                        title=_("Sous-tâches"),
+                        axis=alt.Axis(tickMinStep=1, format="d"),
+                    ),
+                    color=alt.Color(
+                        "État:N",
+                        scale=alt.Scale(
+                            domain=[_("Terminées"), _("À faire")], range=["#8fadeb", "#3a4050"]
+                        ),
+                        legend=alt.Legend(orient="top", title=None),
+                    ),
+                )
+                .properties(height=240),
+                use_container_width=True,
+            )
+    if not faites:
+        st.page_link(
+            PAGE_FAISA, label="Lancer l'étude de faisabilité", icon=":material/play_arrow:"
+        )
+
+
+def mon_compte() -> None:
+    """Menu du compte connecté, en haut de la barre latérale."""
+    u = utilisateur()
+    with st.popover(
+        f"{u['nom']} · {comptes.ROLES[u['role']]}",
+        icon=":material/account_circle:",
+        use_container_width=True,
+    ):
+        st.caption(f"Connecté en tant que `{u['identifiant']}`")
+        with st.form("mon_mdp", clear_on_submit=True):
+            actuel = st.text_input("Mot de passe actuel", type="password")
+            nouveau = st.text_input("Nouveau mot de passe", type="password")
+            if st.form_submit_button("Changer mon mot de passe"):
+                if not comptes.connecter(u["identifiant"], actuel):
+                    st.error("Mot de passe actuel incorrect.")
+                else:
+                    _appliquer(
+                        comptes.changer_mdp,
+                        u["identifiant"],
+                        nouveau,
+                        succes="Mot de passe changé.",
+                    )
+        st.button(
+            "Se déconnecter",
+            icon=":material/logout:",
+            use_container_width=True,
+            on_click=se_deconnecter,
+        )
+
+
+# Pas connecté : seule la page de connexion existe. Un compte supprimé ou modifié par un admin
+# est pris en compte dès l'action suivante.
+if utilisateur():
+    st.session_state.utilisateur = comptes.trouver(utilisateur()["identifiant"])
+if not utilisateur():
+    st.navigation(
+        [st.Page(page_connexion, title="Connexion", icon=":material/login:")], position="hidden"
+    ).run()
+    st.stop()
+
+
+# ================================================================== navigation et barre latérale
+PAGE_ACCUEIL = st.Page(page_accueil, title="Accueil", icon=":material/home:", default=True)
+PAGE_CAHIER = st.Page(
+    page_cahier,
+    title="1. Cahier des charges",
+    icon=":material/edit_note:",
+    url_path="cahier-des-charges",
+)
+PAGE_FAISA = st.Page(
+    page_faisabilite,
+    title="2. Étude de faisabilité",
+    icon=":material/fact_check:",
+    url_path="faisabilite",
+)
+PAGE_GESTION = st.Page(
+    page_gestion, title="3. Projet", icon=":material/rocket_launch:", url_path="projet"
+)
+PAGE_DONNEES = st.Page(
+    page_donnees, title="Tableau de bord", icon=":material/insights:", url_path="tableau-de-bord"
+)
+PAGE_ADMIN = st.Page(
+    page_admin, title="Administration", icon=":material/admin_panel_settings:", url_path="admin"
+)
+
+if "messages" not in st.session_state:
+    st.session_state.messages = []
+if "force" not in st.session_state:
+    st.session_state.force = "Automatique"
+
+# Le menu est dessiné dans la barre latérale (menu_lateral) : les étapes s'y ouvrent l'une après l'autre.
+# Tableau de bord et Administration n'existent que pour les admins.
+navigation = st.navigation(
+    [PAGE_ACCUEIL, PAGE_CAHIER, PAGE_FAISA, PAGE_GESTION]
+    + ([PAGE_DONNEES, PAGE_ADMIN] if est_admin() else []),
+    position="hidden",
+)
+if cible := st.session_state.pop("aller_page", None):
+    cible = {"cahier": PAGE_CAHIER, "faisabilite": PAGE_FAISA, "gestion": PAGE_GESTION}[cible]
+    if navigation.url_path != cible.url_path:
+        st.switch_page(cible)
+
+if flash := st.session_state.pop("message_flash", None):
+    st.toast(flash, icon=":material/check_circle:")
+
+
+def menu_lateral(mem_barre: dict) -> None:
+    """Le menu : Accueil, puis les 3 étapes ; une étape s'ouvre quand la précédente est faite."""
+    ph = gestion.phase(mem_barre)
+    etapes = [
+        (
+            PAGE_CAHIER,
+            "1. Cahier des charges",
+            ":material/edit_note:",
+            True,
+            ph >= 1,
+            "Ta fiche projet, tes documents et tes risques.",
+        ),
+        (
+            PAGE_FAISA,
+            "2. Étude de faisabilité",
+            ":material/fact_check:",
+            ph >= 1,
+            ph >= 3,
+            "S'ouvre quand le cahier des charges est enregistré.",
+        ),
+        (
+            PAGE_GESTION,
+            "3. Projet",
+            ":material/rocket_launch:",
+            ph >= 3,
+            False,
+            "S'ouvre quand l'étude conclut que le projet est faisable.",
+        ),
+    ]
+    with st.container(key="sb_menu"):
+        st.page_link(PAGE_ACCUEIL, label="Accueil", icon=":material/home:")
+        st.markdown(
+            '<div class="aipm-sb-titre">Mon projet, étape par étape</div>', unsafe_allow_html=True
+        )
+        for page, libelle, icone, ouvert, fait, aide in etapes:
+            st.page_link(
+                page,
+                label=libelle,
+                disabled=not ouvert,
+                help=aide,
+                icon=":material/check_circle:"
+                if fait
+                else (icone if ouvert else ":material/lock:"),
+            )
+    if est_admin():
+        with st.container(key="sb_admin"):
+            st.markdown('<div class="aipm-sb-titre">Admin</div>', unsafe_allow_html=True)
+            st.page_link(PAGE_DONNEES, label="Tableau de bord", icon=":material/insights:")
+            st.page_link(PAGE_ADMIN, label="Administration", icon=":material/admin_panel_settings:")
+
+
+def _barre_projets(mem_barre: dict) -> None:
+    # --- Projets : celui qui est ouvert, les autres, et un nouveau
+    st.markdown('<div class="aipm-sb-titre">Projets</div>', unsafe_allow_html=True)
+    if mem_barre["projet"]:
+        faites, total = avancement(mem_barre)
+        st.markdown(f"**{mem_barre['projet'].get('nom', 'Mon projet')}**")
+        st.progress(faites / total, text=f"{faites}/{total} sous-tâches")
+    else:
+        st.caption("Nouveau projet : décris-le à l'étape 1.")
+    b1, b2 = st.columns(2)
+    b1.button(
+        "Nouveau",
+        icon=":material/add:",
+        use_container_width=True,
+        on_click=nouveau_projet,
+        help="Commencer un autre projet ; les projets enregistrés restent.",
+    )
+    if mem_barre["projet"]:
+        b2.button(
+            "Modifier",
+            icon=":material/edit:",
+            use_container_width=True,
+            on_click=aller_rubrique,
+            args=("cahier", "Description"),
+        )
+    autres = [d for d in memoire.lister() if d["id"] != memoire.actif()]
+    if autres:
+        with st.expander(f"Mes autres projets ({len(autres)})"):
+            for d in autres:
+                st.button(
+                    d["nom"],
+                    key=f"sb_projet_{d['id']}",
+                    icon=":material/folder_open:",
+                    use_container_width=True,
+                    on_click=ouvrir_projet,
+                    args=(d["id"],),
+                )
+
+
+# Hiboux de la barre de gauche : un par agent, et un petit hibou par sous-tâche (en couleur quand elle est
+# faite). Images SVG en data URI : rien à télécharger, et Streamlit les affiche telles quelles.
+_HIBOU = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
+    '<path d="M24 30 L20 10 L38 24 Q50 19 62 24 L80 10 L76 30 Q88 48 84 64 Q80 90 50 96 Q20 90 16 64 '
+    'Q12 48 24 30Z" fill="{corps}"/>'
+    '<path d="M50 66 Q36 72 35 86 Q44 94 50 95 Q56 94 65 86 Q64 72 50 66Z" fill="#000" opacity=".16"/>'
+    '<circle cx="37" cy="48" r="14" fill="{blanc}"/><circle cx="63" cy="48" r="14" fill="{blanc}"/>'
+    '<circle cx="38" cy="49" r="7.5" fill="{iris}"/><circle cx="62" cy="49" r="7.5" fill="{iris}"/>'
+    '<circle cx="38" cy="49" r="3.6" fill="#0b0e14"/><circle cx="62" cy="49" r="3.6" fill="#0b0e14"/>'
+    '<circle cx="40" cy="46.5" r="1.8" fill="#fff"/><circle cx="64" cy="46.5" r="1.8" fill="#fff"/>'
+    '<path d="M44 60 L50 71 L56 60 Q50 57 44 60Z" fill="{bec}"/></svg>'
+)
+
+
+def hibou(
+    couleur: str,
+    taille: int,
+    eteint: bool = False,
+    titre: str = "",
+    classe: str = "",
+    opacite: float = 0.45,
+) -> str:
+    """Balise <img> d'un hibou SVG. Éteint : gris clair, pour une sous-tâche pas encore faite."""
+    if eteint:
+        svg = _HIBOU.format(corps="#9ca3af", blanc="#e5e7eb", iris="#d1d5db", bec="#d1d5db")
+    else:
+        svg = _HIBOU.format(corps=couleur, blanc="#f8f7ff", iris="#dca545", bec="#e8b75a")
+    src = "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
+    return (
+        f'<img src="{src}" width="{taille}" height="{taille}" alt="" title="{html.escape(titre)}" '
+        f'class="{classe}" style="{f"opacity:{opacite};" if eteint else ""}">'
+    )
+
+
+def basculer_tache(cle: str, cle_widget: str) -> None:
+    mem = memoire.charger()
+    memoire.activer_tache(mem, cle, st.session_state[cle_widget], PAR_CLE[cle]["titre"])
+
+
+def _barre_equipe(mem_barre: dict) -> None:
+    # --- L'équipe : un hibou par agent, ses petits hiboux (les sous-tâches) et un accès direct
+    st.markdown('<div class="aipm-sb-titre">L\'équipe</div>', unsafe_allow_html=True)
+    eteints = memoire.inactifs(mem_barre)
+    coupees = memoire.taches_inactives(mem_barre)
+    for agent in ordre("agents"):
+        _initiales, couleur = STYLE[agent]
+        cases_agent = [c for c in CASES if c["agent"] == agent]
+        actives = [c for c in cases_agent if c["cle"] not in coupees]
+        nb = sum(1 for c in actives if c["cle"] in mem_barre["tableau"])
+        etat = "désactivé" if agent in eteints else f"{nb}/{len(actives)} sous-tâches"
+        g, d = st.columns([1, 4], vertical_alignment="center", gap="small")
+        g.markdown(
+            f'<div class="aipm-sb-hibou">{hibou(couleur, 34, agent in eteints, agent)}</div>',
+            unsafe_allow_html=True,
+        )
+        with d.popover(f"{agent}", use_container_width=True):
+            st.markdown(
+                f'<div class="aipm-agent">{hibou(couleur, 46, titre=agent)}<div>'
+                f'<div class="aipm-nom" style="color:{couleur}">{agent}</div>'
+                f'<div class="aipm-role">{ROLES.get(agent, "")}</div></div></div>',
+                unsafe_allow_html=True,
+            )
+            st.markdown(
+                '<div class="aipm-muted" style="font-size:.8rem;margin:.2rem 0">Sous-tâches '
+                "(désactive celles dont ton projet n'a pas besoin)</div>",
+                unsafe_allow_html=True,
+            )
+            for c in cases_agent:
+                coupee, faite = c["cle"] in coupees, c["cle"] in mem_barre["tableau"]
+                h, b = st.columns([1, 7], vertical_alignment="center", gap="small")
+                h.markdown(
+                    hibou(couleur, 22, coupee or not faite, opacite=0.25 if coupee else 0.5),
+                    unsafe_allow_html=True,
+                )
+                cle_w = f"sb_tache_{c['cle']}"
+                st.session_state[cle_w] = not coupee
+                b.toggle(
+                    f"{c['sous_agent']} · {'fait' if faite else 'à faire'}",
+                    key=cle_w,
+                    on_change=basculer_tache,
+                    args=(c["cle"], cle_w),
+                    disabled=agent in eteints or not mem_barre["projet"],
+                    help=f"{c['titre']}. Désactivée : l'étude ne la fait plus et elle sort du plan.",
+                )
+            st.caption(f"État : {etat}")
+            if agent != memoire.TOUJOURS_ACTIF and mem_barre["projet"]:
+                st.session_state[f"sb_actif_{agent}"] = agent not in eteints
+                st.toggle(
+                    "Agent actif pour ce projet",
+                    key=f"sb_actif_{agent}",
+                    on_change=basculer,
+                    args=(agent, f"sb_actif_{agent}"),
+                )
+            st.button(
+                "Lui poser une question",
+                key=f"sb_q_{agent}",
+                icon=":material/forum:",
+                disabled=agent in eteints,
+                on_click=demander_a,
+                args=(agent,),
+                use_container_width=True,
+            )
+        petits = ""
+        for c in cases_agent:
+            coupee, faite = c["cle"] in coupees, c["cle"] in mem_barre["tableau"]
+            libelle = "désactivée" if coupee else ("fait" if faite else "à faire")
+            petits += hibou(
+                couleur,
+                15,
+                agent in eteints or coupee or not faite,
+                f"{c['sous_agent']} : {libelle}",
+                "aipm-hibou-petit" + (" coupee" if coupee else ""),
+                0.2 if coupee else 0.45,
+            )
+        st.markdown(
+            f'<div class="aipm-sb-etat aipm-sb-petits">{petits}<span>{etat}</span></div>',
+            unsafe_allow_html=True,
+        )
+
+
+def _barre_retient(mem_barre: dict) -> None:
+    # --- Ce que Mêtis retient (mémoire de l'utilisateur)
+    if mem_barre["projet"]:
+        st.markdown('<div class="aipm-sb-titre">Ce que Mêtis retient</div>', unsafe_allow_html=True)
+        with st.expander(
+            f"{len(mem_barre['faits'])} décision(s) retenue(s)"
+            if mem_barre["faits"]
+            else "Rien pour l'instant"
+        ):
+            if not mem_barre["faits"]:
+                st.caption(
+                    "Dis-le dans une question (« on a choisi la SASU », « notre budget est de "
+                    "500 € ») ou ajoute-le ici : tous les agents en tiendront compte."
+                )
+            for i, fait in enumerate(mem_barre["faits"]):
+                c1, c2 = st.columns([5, 1], vertical_alignment="center")
+                c1.markdown(f'<div style="font-size:.85rem">{fait}</div>', unsafe_allow_html=True)
+                c2.button(
+                    "",
+                    key=f"oubli_{i}",
+                    icon=":material/close:",
+                    type="tertiary",
+                    help="Oublier",
+                    on_click=oublier_fait,
+                    args=(fait,),
+                )
+            st.text_input(
+                "Ajouter une décision",
+                key="nouveau_fait",
+                placeholder="Ex. : on vise les étudiants de Paris",
+                on_change=ajouter_fait,
+            )
+
+
+def _barre_raccourcis(mem_barre: dict) -> None:
+    # --- Raccourcis
+    st.markdown('<div class="aipm-sb-titre">Raccourcis</div>', unsafe_allow_html=True)
+    if mem_barre["projet"]:
+        st.button(
+            "Lancer l'étude de faisabilité",
+            icon=":material/play_arrow:",
+            use_container_width=True,
+            on_click=lancer_depuis_barre,
+        )
+        if gestion.phase(mem_barre) >= 3:
+            st.button(
+                "Télécharger le plan (PDF)",
+                icon=":material/picture_as_pdf:",
+                use_container_width=True,
+                on_click=aller_rubrique,
+                args=("gestion", "Plan"),
+                help="Ouvre le plan du projet : le bouton PDF est en bas de la page.",
+            )
+    st.button(
+        "Poser une question",
+        icon=":material/forum:",
+        use_container_width=True,
+        on_click=ouvrir_chat,
+    )
+
+
+with st.sidebar:
+    mem_barre = memoire.charger()
+    st.image(str(LOGOS / THEME["logo"]), width=230)
+    menu_lateral(mem_barre)
+    with st.container(key="sb_compte"):
+        mon_compte()
+    _blocs = {
+        "projets": _barre_projets,
+        "equipe": _barre_equipe,
+        "retient": _barre_retient,
+        "raccourcis": _barre_raccourcis,
+    }
+    for _bloc in ordre("barre"):
+        with st.container(key=f"sb_{_bloc}"):
+            _blocs[_bloc](mem_barre)
+
+    st.divider()
+    modeles = modeles_installes()
+    if (
+        len(modeles) > 1 and config.LLM_API == "ollama" and est_admin()
+    ):  # réglage réservé aux admins
+        st.selectbox(
+            "Modèle",
+            modeles,
+            index=modeles.index(config.HERMES_MODEL) if config.HERMES_MODEL in modeles else 0,
+            key="modele",
+            on_change=changer_modele,
+            help="Modèles Ollama installés sur ce PC. Hermes 3 3B est le plus rapide sur un petit PC.",
+        )
+    if modele_pret():
+        lieu = "local et gratuit" if config.LLM_API == "ollama" else "API distante"
+        st.caption(f"Modèle `{config.HERMES_MODEL}` prêt · {lieu}")
+    else:
+        st.error("Ollama ne répond pas : lance l'application Ollama, puis clique sur Réessayer.")
+        if st.button("Réessayer"):
+            modele_pret.clear()
+            st.rerun()
+
+selecteur_theme()
+chatbot()
+navigation.run()

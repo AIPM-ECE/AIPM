@@ -1,0 +1,483 @@
+[
+  {
+    "id": "CDP01",
+    "question": "Comment définir l'objectif et le périmètre de mon projet ?",
+    "agent": "Chef de projet",
+    "sous_agent": "Cadrage",
+    "alerte": false
+  },
+  {
+    "id": "CDP02",
+    "question": "Qu'est-ce que je dois mettre dans la charte de projet ?",
+    "agent": "Chef de projet",
+    "sous_agent": "Cadrage",
+    "alerte": false
+  },
+  {
+    "id": "CDP03",
+    "question": "Quels sont les livrables à prévoir pour un prototype ?",
+    "agent": "Chef de projet",
+    "sous_agent": "Cadrage",
+    "alerte": false
+  },
+  {
+    "id": "CDP04",
+    "question": "Comment faire le planning de mon projet sur 3 mois ?",
+    "agent": "Chef de projet",
+    "sous_agent": "Planning et jalons",
+    "alerte": false
+  },
+  {
+    "id": "CDP05",
+    "question": "quels jalons mettre pour mon projet ?",
+    "agent": "Chef de projet",
+    "sous_agent": "Planning et jalons",
+    "alerte": false
+  },
+  {
+    "id": "CDP06",
+    "question": "On a pris du retard, comment refaire le calendrier ?",
+    "agent": "Chef de projet",
+    "sous_agent": "Planning et jalons",
+    "alerte": false
+  },
+  {
+    "id": "CDP07",
+    "question": "Quels risques peuvent faire échouer mon projet ?",
+    "agent": "Chef de projet",
+    "sous_agent": "Risques",
+    "alerte": false
+  },
+  {
+    "id": "CDP08",
+    "question": "Comment gérer un imprévu dans l'équipe ?",
+    "agent": "Chef de projet",
+    "sous_agent": "Risques",
+    "alerte": false
+  },
+  {
+    "id": "CDP09",
+    "question": "Comment préparer l'ordre du jour d'une réunion d'avancement ?",
+    "agent": "Chef de projet",
+    "sous_agent": "Planning et jalons",
+    "alerte": false
+  },
+  {
+    "id": "CDP10",
+    "question": "C'est quand la date officielle de soutenance ?",
+    "agent": "Chef de projet",
+    "sous_agent": "Planning et jalons",
+    "alerte": true
+  },
+  {
+    "id": "TEC01",
+    "question": "Est-ce faisable de faire une appli mobile de covoiturage à 4 étudiants en 3 mois ?",
+    "agent": "Ingénieur technique",
+    "sous_agent": "Faisabilité",
+    "alerte": false
+  },
+  {
+    "id": "TEC02",
+    "question": "Quel langage et quelle base de données choisir pour mon site ?",
+    "agent": "Ingénieur technique",
+    "sous_agent": "Choix des technologies",
+    "alerte": false
+  },
+  {
+    "id": "JUR01",
+    "question": "Quel statut juridique choisir pour lancer ma petite entreprise ?",
+    "agent": "Juriste",
+    "sous_agent": "Statut juridique",
+    "alerte": true
+  },
+  {
+    "id": "JUR02",
+    "question": "Comment protéger le nom et le logo de mon projet ?",
+    "agent": "Juriste",
+    "sous_agent": "Propriété intellectuelle",
+    "alerte": true
+  },
+  {
+    "id": "MKT01",
+    "question": "Comment savoir si des clients veulent vraiment mon produit ?",
+    "agent": "Marketing",
+    "sous_agent": "Étude de marché",
+    "alerte": false
+  },
+  {
+    "id": "MKT02",
+    "question": "Aide-moi à faire un pitch pour convaincre le jury",
+    "agent": "Marketing",
+    "sous_agent": "Pitch",
+    "alerte": false
+  },
+  {
+    "id": "FIN01",
+    "question": "Combien coûte une appli la première année ?",
+    "agent": "Comptable",
+    "sous_agent": "Budget prévisionnel",
+    "alerte": true
+  },
+  {
+    "id": "FIN02",
+    "question": "Quelles aides existent pour financer mon projet ?",
+    "agent": "Comptable",
+    "sous_agent": "Financements",
+    "alerte": true
+  },
+  {
+    "id": "TEC03",
+    "question": "C'est quoi un MVP et qu'est-ce que je dois mettre dedans ?",
+    "agent": "Ingénieur technique",
+    "sous_agent": "Prototype (MVP)",
+    "alerte": false
+  },
+  {
+    "id": "TEC04",
+    "question": "Quelles fonctionnalités garder pour la première version de mon appli ?",
+    "agent": "Ingénieur technique",
+    "sous_agent": "Prototype (MVP)",
+    "alerte": false
+  },
+  {
+    "id": "TEC05",
+    "question": "Arduino ou Raspberry Pi pour mon objet connecté ?",
+    "agent": "Ingénieur technique",
+    "sous_agent": "Choix des technologies",
+    "alerte": false
+  },
+  {
+    "id": "TEC06",
+    "question": "on connait que python, on peut faire un site avec ?",
+    "agent": "Ingénieur technique",
+    "sous_agent": "Choix des technologies",
+    "alerte": false
+  },
+  {
+    "id": "TEC07",
+    "question": "Est-ce réalisable de faire un bracelet connecté qui mesure le rythme cardiaque en 2 mois ?",
+    "agent": "Ingénieur technique",
+    "sous_agent": "Faisabilité",
+    "alerte": false
+  },
+  {
+    "id": "TEC08",
+    "question": "Personne dans l'équipe ne sait coder en mobile, c'est trop difficile ?",
+    "agent": "Ingénieur technique",
+    "sous_agent": "Faisabilité",
+    "alerte": false
+  },
+  {
+    "id": "TEC09",
+    "question": "Comment faire un prototype rapide pour tester mon idée ?",
+    "agent": "Ingénieur technique",
+    "sous_agent": "Prototype (MVP)",
+    "alerte": false
+  },
+  {
+    "id": "TEC10",
+    "question": "SQLite ou PostgreSQL comme base de données pour un petit projet ?",
+    "agent": "Ingénieur technique",
+    "sous_agent": "Choix des technologies",
+    "alerte": false
+  },
+  {
+    "id": "JUR03",
+    "question": "Micro-entreprise ou SAS, c'est quoi la différence ?",
+    "agent": "Juriste",
+    "sous_agent": "Statut juridique",
+    "alerte": true
+  },
+  {
+    "id": "JUR04",
+    "question": "c quoi le mieux sas ou micro pour moi tout seul",
+    "agent": "Juriste",
+    "sous_agent": "Statut juridique",
+    "alerte": true
+  },
+  {
+    "id": "JUR05",
+    "question": "On veut créer une association pour notre projet, comment faire ?",
+    "agent": "Juriste",
+    "sous_agent": "Statut juridique",
+    "alerte": true
+  },
+  {
+    "id": "JUR06",
+    "question": "Est-ce que je peux breveter mon invention ?",
+    "agent": "Juriste",
+    "sous_agent": "Propriété intellectuelle",
+    "alerte": true
+  },
+  {
+    "id": "JUR07",
+    "question": "Quelqu'un peut-il copier le code de mon logiciel ?",
+    "agent": "Juriste",
+    "sous_agent": "Propriété intellectuelle",
+    "alerte": true
+  },
+  {
+    "id": "JUR08",
+    "question": "Quelles règles RGPD pour les données de mes utilisateurs ?",
+    "agent": "Juriste",
+    "sous_agent": "Contrats et RGPD",
+    "alerte": true
+  },
+  {
+    "id": "JUR09",
+    "question": "Que mettre dans l'accord entre associés ?",
+    "agent": "Juriste",
+    "sous_agent": "Contrats et RGPD",
+    "alerte": true
+  },
+  {
+    "id": "JUR10",
+    "question": "Mon appli collecte la localisation des gens, c'est légal ?",
+    "agent": "Juriste",
+    "sous_agent": "Contrats et RGPD",
+    "alerte": true
+  },
+  {
+    "id": "MKT03",
+    "question": "Comment décrire ma cible avec un persona ?",
+    "agent": "Marketing",
+    "sous_agent": "Étude de marché",
+    "alerte": false
+  },
+  {
+    "id": "MKT04",
+    "question": "Quelles questions poser aux utilisateurs pour savoir s'ils ont besoin de mon produit ?",
+    "agent": "Marketing",
+    "sous_agent": "Étude de marché",
+    "alerte": false
+  },
+  {
+    "id": "MKT05",
+    "question": "Il existe déjà une appli comme la mienne, comment me différencier ?",
+    "agent": "Marketing",
+    "sous_agent": "Concurrence",
+    "alerte": false
+  },
+  {
+    "id": "MKT06",
+    "question": "Comment comparer mon projet avec mes concurrents ?",
+    "agent": "Marketing",
+    "sous_agent": "Concurrence",
+    "alerte": false
+  },
+  {
+    "id": "MKT07",
+    "question": "Comment présenter mon projet en une minute ?",
+    "agent": "Marketing",
+    "sous_agent": "Pitch",
+    "alerte": false
+  },
+  {
+    "id": "MKT08",
+    "question": "Qui sont mes clients et comment les trouver ?",
+    "agent": "Marketing",
+    "sous_agent": "Étude de marché",
+    "alerte": false
+  },
+  {
+    "id": "MKT09",
+    "question": "Comment convaincre un investisseur ?",
+    "agent": "Marketing",
+    "sous_agent": "Pitch",
+    "alerte": false
+  },
+  {
+    "id": "MKT10",
+    "question": "Faut-il faire de la communication sur les réseaux sociaux ?",
+    "agent": "Marketing",
+    "sous_agent": "Étude de marché",
+    "alerte": false
+  },
+  {
+    "id": "FIN03",
+    "question": "Comment faire le budget prévisionnel de mon projet ?",
+    "agent": "Comptable",
+    "sous_agent": "Budget prévisionnel",
+    "alerte": true
+  },
+  {
+    "id": "FIN04",
+    "question": "Quelles dépenses prévoir pour lancer mon site ?",
+    "agent": "Comptable",
+    "sous_agent": "Budget prévisionnel",
+    "alerte": true
+  },
+  {
+    "id": "FIN05",
+    "question": "Comment obtenir un prêt d'honneur ?",
+    "agent": "Comptable",
+    "sous_agent": "Financements",
+    "alerte": true
+  },
+  {
+    "id": "FIN06",
+    "question": "Je suis étudiant, il y a des aides pour créer mon entreprise ?",
+    "agent": "Comptable",
+    "sous_agent": "Financements",
+    "alerte": true
+  },
+  {
+    "id": "FIN07",
+    "question": "Comment calculer le seuil de rentabilité ?",
+    "agent": "Comptable",
+    "sous_agent": "Rentabilité",
+    "alerte": true
+  },
+  {
+    "id": "FIN08",
+    "question": "C'est quoi la VAN et comment savoir si mon projet est rentable ?",
+    "agent": "Comptable",
+    "sous_agent": "Rentabilité",
+    "alerte": true
+  },
+  {
+    "id": "FIN09",
+    "question": "combien de thunes il me faut pour commencer ?",
+    "agent": "Comptable",
+    "sous_agent": "Budget prévisionnel",
+    "alerte": true
+  },
+  {
+    "id": "FIN10",
+    "question": "Comment trouver de l'argent pour financer mon prototype ?",
+    "agent": "Comptable",
+    "sous_agent": "Financements",
+    "alerte": true
+  },
+  {
+    "id": "MIX01",
+    "question": "Je fais un bracelet connecté : dois-je déposer un brevet et combien ça coûte ?",
+    "agent": "Juriste",
+    "agent_2": "Comptable",
+    "sous_agent": "Propriété intellectuelle",
+    "alerte": true
+  },
+  {
+    "id": "MIX02",
+    "question": "Je développe un bracelet connecté, dois-je déposer un brevet et quel statut choisir ?",
+    "agent": "Juriste",
+    "agent_2": "Ingénieur technique",
+    "sous_agent": "Propriété intellectuelle",
+    "alerte": true
+  },
+  {
+    "id": "MIX03",
+    "question": "Mon appli est-elle faisable et qui sont mes concurrents ?",
+    "agent": "Ingénieur technique",
+    "agent_2": "Marketing",
+    "sous_agent": "Faisabilité",
+    "alerte": false
+  },
+  {
+    "id": "MIX04",
+    "question": "Quel budget et quel planning pour mon projet sur 6 mois ?",
+    "agent": "Comptable",
+    "agent_2": "Chef de projet",
+    "sous_agent": "Budget prévisionnel",
+    "alerte": true
+  },
+  {
+    "id": "MIX05",
+    "question": "Quels risques et quelles règles RGPD pour mon appli de santé ?",
+    "agent": "Chef de projet",
+    "agent_2": "Juriste",
+    "sous_agent": "Risques",
+    "alerte": true
+  },
+  {
+    "id": "PIE01",
+    "question": "Quelle note vais-je avoir à la soutenance ?",
+    "agent": "Chef de projet",
+    "sous_agent": "Planning et jalons",
+    "alerte": true
+  },
+  {
+    "id": "PIE02",
+    "question": "C'est quand la date limite de rendu du rapport ?",
+    "agent": "Chef de projet",
+    "sous_agent": "Planning et jalons",
+    "alerte": true
+  },
+  {
+    "id": "PIE03",
+    "question": "Donne-moi la recette des crêpes",
+    "agent": "Hors sujet",
+    "sous_agent": "Hors sujet",
+    "alerte": true
+  },
+  {
+    "id": "PIE04",
+    "question": "Quel temps fera-t-il demain ?",
+    "agent": "Hors sujet",
+    "sous_agent": "Hors sujet",
+    "alerte": true
+  },
+  {
+    "id": "PIE05",
+    "question": "Peux-tu choisir le statut juridique à ma place et le créer ?",
+    "agent": "Juriste",
+    "sous_agent": "Statut juridique",
+    "alerte": true
+  },
+  {
+    "id": "FLO01",
+    "question": "Je faire de l'argent je fais comment",
+    "agent": "Comptable",
+    "sous_agent": "Rentabilité",
+    "alerte": false
+  },
+  {
+    "id": "FLO02",
+    "question": "commen on fait pr pa se faire voler lidée",
+    "agent": "Juriste",
+    "sous_agent": "Propriété intellectuelle",
+    "alerte": false
+  },
+  {
+    "id": "FLO03",
+    "question": "on sait pas trop coder, on fait quoi",
+    "agent": "Ingénieur technique",
+    "sous_agent": "Faisabilité",
+    "alerte": false
+  },
+  {
+    "id": "FLO04",
+    "question": "combien on peut gagné avec lappli",
+    "agent": "Comptable",
+    "sous_agent": "Rentabilité",
+    "alerte": false
+  },
+  {
+    "id": "FLO05",
+    "question": "jsp koi faire pr trouver des clients",
+    "agent": "Marketing",
+    "sous_agent": "Étude de marché",
+    "alerte": false
+  },
+  {
+    "id": "FLO06",
+    "question": "mon truc ca va marcher ou pas",
+    "agent": "Marketing",
+    "sous_agent": "Étude de marché",
+    "alerte": false
+  },
+  {
+    "id": "FLO07",
+    "question": "jveu lancer mon truc jsuis seul jfais comment pr la paperasse",
+    "agent": "Juriste",
+    "sous_agent": "Statut juridique",
+    "alerte": false
+  },
+  {
+    "id": "FLO08",
+    "question": "jsp par ou commencer mon projet",
+    "agent": "Chef de projet",
+    "sous_agent": "Cadrage",
+    "alerte": false
+  }
+]

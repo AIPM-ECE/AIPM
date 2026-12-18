@@ -1,0 +1,432 @@
+﻿id;question;agent;reponse;justesse;sources;utilite;commentaire;noteur
+CDP04;Comment faire le planning de mon projet sur 3 mois ?;Chef de projet;"[Chef de projet] **Rétroplanning daté** · calcul exact fait par AIPM
+
+Du **14/12/2026** au **15/03/2027** : **91 jours** (environ 13 semaines).
+
+| Étape | Du | Au | Jalon |
+|---|---|---|---|
+| Cadrage | 14/12/2026 | 22/12/2026 | Charte validée par l'équipe |
+| Étude (besoins, existant, choix techniques) | 22/12/2026 | 06/01/2027 | Choix techniques décidés |
+| Conception (maquettes, architecture, tâches) | 06/01/2027 | 13/01/2027 | Liste des tâches répartie |
+| Réalisation du prototype (MVP) | 13/01/2027 | 20/02/2027 | Prototype qui fonctionne |
+| Tests utilisateurs et corrections | 20/02/2027 | 07/03/2027 | Retours utilisateurs intégrés |
+| Préparation de la présentation | 07/03/2027 | 15/03/2027 | Démo répétée |
+
+**À retenir :** la réalisation du prototype prend environ 40 % du temps ; chaque fin d'étape est un jalon à vérifier en équipe. Garder environ 10 % du temps (≈ 9 jours) en marge pour les imprévus.
+
+**Prochaine étape :** nommer un responsable par étape et faire un point d'avancement chaque semaine : ce qui est fini, ce qui est en retard, ce qui bloque. Les dates officielles (soutenance, rendu) se demandent au tuteur.
+
+*Formule : étapes et proportions de la fiche planning d'AIPM.*
+
+**Sources :** fiche planning projet (fiche AIPM)";;;;;
+FIN01;Combien coûte une appli la première année ?;Comptable;"[Comptable] Prochaine étape :
+- Demander 2 devis par poste pour le budget prévisionnel de la première année (matériel, logiciels, hébergement, déplacements, formalités…).
+
+Postes de dépenses :
+1) Matériel (à estimer avec un devis) [S1]
+2) Logiciels (à estimer avec un devis) [S1]
+3) Hébergement (à estimer avec un devis) [S1]
+4) Déplacements (à estimer avec un devis) [S1]
+5) Formalités (à estimer avec un devis) [S1]
+
+**Sources :** [S1] [Les prévisions financières pour vérifier la faisabilité de votre projet – Bpifrance Création](https://bpifrance-creation.fr/encyclopedie/previsions-financieres-business-plan/previsions-financieres/previsions-financieres)";;;;;
+FLO03;on sait pas trop coder, on fait quoi;Ingénieur technique;"[Ingénieur technique] Pour une équipe débutante connaissant mal le codage, le projet est faisable avec réserves. 
+
+Compétences : il faudrait que l'équipe se forme progressivement à la programmation, l'interface, l'électronique et l'IA. Il conviendrait de commencer par des projets simples pour acquérir les compétences nécessaires. 
+
+Temps : une période de 6 à 8 semaines devrait être considérée comme optimiste. Il faudrait planifier un temps supplémentaire pour apprendre les nouvelles compétences. 
+
+Matériel : un abonnement de base de données et un serveur devraient suffire. Il faudrait vérifier si des capteurs ou d'autres composants spécifiques sont nécessaires et si le budget le permet. 
+
+Données : des données existent-elles pour l'IA ? Il faudrait vérifier si elles peuvent être utilisées et si on a le droit de les utiliser. 
+
+Dépendances : il faudrait identifier les services extérieurs utilisés et vérifier si leur disponibilité est garantie. 
+
+Conclusion : bien que le projet soit réalisable, il conviendrait d'abord d'acquérir les compétences nécessaires et de réduire le périmètre pour éviter les risques.
+
+**Sources :** [S1] fiche faisabilite (fiche AIPM)";;;;;
+JUR01;Quel statut juridique choisir pour lancer ma petite entreprise ?;Juriste;"[Juriste] Choisir entre une SASU ou une SAS pour votre petite entreprise dépend de votre situation :
+
+- Si vous travaillez seul et n'avez pas l'intention d'élargir votre projet ou de lever des fonds, une SASU (Société par Actions Unipersonnelle) est suffisante. C'est le statut le plus simple pour un projet à seul responsable.
+
+[S2] Exemple : ""Pour un projet à seul responsable qui ne veut pas grandir ou lever de fonds, il convient de choisir une SASU (Société par Actions Unipersonnelle). [S2]""
+
+- Si vous avez un projet à plusieurs personnes qui souhaite grandir et/ou lever des fonds, préférable d'opter pour une SAS (Société par Actions). [S1]
+
+Il est important de consulter un juriste ou un incubateur de l'école avant de choisir un statut pour discuter de votre projet et de ses objectifs.
+
+**Sources :** [S1] [Société par actions simplifiée (SAS) : ce qu'il faut savoir – entreprendre.service-public.gouv.fr](https://entreprendre.service-public.gouv.fr/vosdroits/F37366) ; [Société par actions simplifiée unipersonnelle (SASU) : ce qu'il faut savoir – entreprendre.service-public.gouv.fr](https://entreprendre.service-public.gouv.fr/vosdroits/F37383)";;;;;
+MKT02;Aide-moi à faire un pitch pour convaincre le jury;Marketing + Comptable;"[Marketing] 1. Accroche (1 ligne) 
+Présenter votre pitch pour convaincre un jury ou un investisseur de votre projet.
+
+2. Problème (1 ligne) 
+Identifier un problème réel ou potentiel dans votre domaine, qui affecte de nombreuses personnes ou entreprises.
+
+Exemple : [S2] La faible accessibilité aux services de financement pour les jeunes startups en France.
+3. Solution (1 ligne) 
+Proposer une solution innovante pour résoudre le problème identifié.
+
+Exemple : [S2] Mettre en place un incubateur pour aider les startups à trouver des financements.
+4. Cible (1 ligne) 
+Définir le public cible de votre solution.
+
+Exemple : [S2] Les startups de moins de 5 ans et les entrepreneurs indépendants en France.
+5. Ce qui rend unique (1 ligne) 
+Exposer ce qui rend votre solution unique par rapport aux concurrents.
+
+Exemple : [S2] Offrir une assistance personnalisée et une formation pour les startups.
+6. Demande (2 lignes)
+Inviter le jury ou l'investisseur à soutenir votre projet pour que les bénéfices de votre solution puissent être partagés.
+
+Exemple : [S2] Avez-vous confiance en nous pour transformer la vie des startups en France ? 
+
+Conseils :
+- Préparez votre pitch avec précision, en veillant à ce qu'il soit adapté à votre public et à votre temps de présentation.
+- Soyez bref et clair, avec un support visuel (7 diapositives maximum pour un pitch de 5 minutes).
+- Préparez les réponses aux questions du jury pour éviter les pauses inutiles.
+- Soyez confiant, mais ne soyez pas trop confiant (ne pas surestimer vos chances).
+
+**Sources :** [S2] [Faire son pitch deck – Bpifrance Création](https://bpifrance-creation.fr/encyclopedie/porteur-projet-preparation-droits-obligations/preparation/faire-son-pitch-deck)
+
+[Comptable] Pour préparer un pitch convaincant pour convaincre le jury, base-toi sur les points suivants, extraits des pages officielles :
+
+1. Adhésion au Statut National Étudiant-Entrepreneur (SNEE) : [S1] Cette aide financière permet aux étudiants de bénéficier d'une prime mensuelle de à estimer (devis) par mois, pour une durée maximale de 24 mois. L'objectif est de soutenir les jeunes entrepreneurs étudiants dans la mise en œuvres de leur projet. 
+
+2. Pépite France : [S2] Cette structure propose différentes pistes pour financer son projet. En plus de la prime mensuelle SNEE, il est possible de rechercher des subventions à l'innovation de Bpifrance (par exemple, Bourse French Tech), des concours de l'école, de la région ou de fondations. Il est également possible de recourir au financement participatif et de compter sur l'apport personnel et de l'entourage. 
+
+3. Incubateur ou pôle entrepreneuriat : Il est conseillé de commencer par s'inscrire dans un incubateur ou un pôle entrepreneuriat de l'école pour bénéficier d'outils et de ressources pour le développement de son projet.
+
+N'oubliez pas de vérifier les conditions et les montants avant de candidater.
+
+**Sources :** [S1] [Statut national étudiant-entrepreneur (SNEE) – service-public.gouv.fr](https://www.service-public.gouv.fr/particuliers/vosdroits/F32313) ; [Pépite France](https://www.pepite-france.fr/) · [S2] [Pépite France](https://www.pepite-france.fr/)";;;;;
+CDP10;C'est quand la date officielle de soutenance ?;Chef de projet;"[Chef de projet] Date officielle de soutenance non indiquée dans les extraits fournis. Il est conseillé de suivre les directives du tuteur et de ne pas inventer de dates. 
+
+Suite à cela, pour le planning, il est recommandé de :
+- Partir de la date de fin du projet et remonter progressivement pour déterminer la date de soutenance.
+- Prévoir une marge d'environ 10% du temps pour tenir compte des imprévus.
+- Faire un point d'avancement chaque semaine pour suivre l'avancement du projet, ce qui est fini, ce qui est en retard, ce qui bloque.
+- Ne pas fixer de dates officielles (soutenance, rendu) sans demander au tuteur.
+
+**Sources :** [S1] fiche planning projet (fiche AIPM) · [S2] [Gestion de projet – Wikipédia](https://fr.wikipedia.org/wiki/Gestion_de_projet)";;;;;
+FIN03;Comment faire le budget prévisionnel de mon projet ?;Comptable;"[Comptable] Prochaine étape : 
+
+1. Estimer le budget prévisionnel de votre projet en suivant la méthode des 5 questions des prévisions financières de Bpiforce Création [S2] :
+
+# Étapes du budget prévisionnel
+
+1. Combien d'argent avez-vous besoin pour démarrer (plan de financement initial) ?
+2. Mes recettes couvrent-elles mes charges (compte de résultat prévisionnel) ?
+3. Combien dois-je vendre au minimum la première année (seuil de rentabilité) ?
+4. Ai-je assez d'argent chaque mois (plan de trésorerie) ?
+5. Le projet tient-il dans la durée (plan de financement à 3 ans) ?
+
+- Conseil : être prudent, minimiser les recettes et maximiser les coûts ; faire valider par un réseau d'accompagnement ou un expert-comptable.
+
+2. Liste les dépenses du projet en les détaillant à l'aide de puce (puces entre angle braquet) et en les chiffrant avec un devis ou un montant officiel [S4] :
+
+# Postes de dépenses du budget prévisionnel
+
+- Matériel : [puce : nom du matériel, devis ou montant officiel]
+- Logiciels : [puce : nom du logiciel, devis ou montant officiel]
+- Hébergement : [puce : nom de l'hébergement, devis ou montant officiel]
+- Déplacements : [puce : déplacement, devis ou montant officiel]
+- Formalités : [puce : formalité, devis ou montant officiel]
+- Autres dépenses : [puce : nom de l'autre dépense, devis ou montant officiel]
+
+3. Si nécessaire, demandez 2 devis par poste pour s'assurer de l'exactitude de vos estimations [S4].
+
+Prochaine étape : 
+Demandez 2 devis par poste pour s'assurer de l'exactitude
+
+**Sources :** [S2] [Les prévisions financières pour vérifier la faisabilité de votre projet – Bpifrance Création](https://bpifrance-creation.fr/encyclopedie/previsions-financieres-business-plan/previsions-financieres/previsions-financieres)";;;;;
+TEC08;Personne dans l'équipe ne sait coder en mobile, c'est trop difficile ?;Ingénieur technique;"[Ingénieur technique] Il est ris que de ne disposer d'aucun membre de l'équipe capable de coder en mobile. 
+Cométences : Aucun des critères du projet ne semble connu par l'équipe. Il faudrait au moins un membre connaissant l'ensemble de la chaîne (interface, serveur, base de données, électronique, IA) pour un projet aussi complexe.
+Temps : Les deux semaines et 40 heures par semaine ne semblent pas suffisantes pour coder une application mobile complète. En comptabilisant les retours, les ajustements et les tests, compter 2-3 fois plus de temps.
+Matériel : Aucun capteur ou serveur n'est nécessaire pour un projet mobile. Cependant, il faudrait un environnement de développement (IDE, éditeur de code) pour coder.
+Budget : Le projet est gratuit, donc le budget ne pose pas de problème.
+Données : Aucune donnée spécifique n'est nécessaire pour un projet mobile.
+Dépendances : Aucun service extérieur n'est nécessaire pour un projet mobile.
+Choix des technologies :
+- Aucun membre de l'équipe n'a déjà de compétence en mobile, donc choisir une technologie nouvelle est nécessaire.
+- Les outils gratuits et open source sont appropriés.
+- De nombreuses ressources en ligne sont disponibles.
+- Un site web, une application mobile ou un objet connecté sont possibles.
+- GitHub, GitHub Projects, Trello, Notion et Discord sont des outils appropriés.
+- Un fichier README est nécessaire.
+
+Conclusion : Le projet est risqué, mais réalisable avec des ajustements et une formation adéquate. Il faudrait un membre de l'équipe capable de coder en mobile, et un temps supplémentaire pour comprendre et maîtriser la technologie.
+
+**Sources :** [S1] fiche faisabilite (fiche AIPM) · [S2] fiche choix technologies (fiche AIPM) · [S3] fiche technologies par type de projet (fiche AIPM)";;;;;
+JUR09;Que mettre dans l'accord entre associés ?;Juriste;"[Juriste] Checklist des points à retenir pour un accord entre associés :
+
+1. Nomination du président de la SAS (point obligatoire dans les statuts, mentionné dans [S3]) :
+   - Le président de la SAS est « assimilé-salarié » et doit être nommé dans l'accord entre associés.
+2. Partage des rôles et responsabilités (suggéré dans [S2]) :
+   - Définir les rôles et responsabilités de chacun, pour éviter les conflits.
+3. Modalités de sortie (suggérés dans [S2]) :
+   - Définir les conditions de sortie pour les associés, en cas de départ, de mort, de faillite, etc.
+4. Partage du bénéfice (point non spécifié dans [S3], mais mentionné dans [S2]) :
+   - Définir le partage du bénéfice, en fonction des apports en capital et des contributions.
+5. Rédaction par un juriste ou avocat (suggéré dans [S2]) :
+   - Rédiger l'accord entre associés par un juriste ou avocat, pour garantir sa validité et son respect des lois.
+6. Impôt sur les sociétés (point non spécifié dans [S2], mais mentionné dans [S3]) :
+   - Définir les conditions d'application du taux réduit de 15% pour les bénéfices inférieurs à à estimer (devis).
+7. Capital social (point non spécifié dans [S2], mais mentionné dans [S3]) :
+   - Définir les conditions d'apport en capital, en argent ou en nature, et les délais d'apport.
+8. Conditions d'ajout d'associés (point non spécifié dans [S2], mais mentionné dans [S3]) :
+   - Définir les conditions d'ajout d'associés, en cas d'investisseurs ou de nouveaux membres.
+9. Durée de la société (
+
+**Sources :** [S2] fiche accord associes (fiche AIPM) · [S3] [Société par actions simplifiée (SAS) : ce qu'il faut savoir – entreprendre.service-public.gouv.fr](https://entreprendre.service-public.gouv.fr/vosdroits/F37366)";;;;;
+MKT07;Comment présenter mon projet en une minute ?;Marketing;"[Marketing] 1. Accroche (2 lignes) 
+Présenter rapidement votre projet avec une phrase captivante.
+
+2. Problème (2 lignes)
+Exposer un problème majeur que votre projet résout, pour attirer l'intérêt.
+
+3. Solution (2 lignes)
+Présenter brièvement comment votre projet résout le problème.
+
+4. Cible (2 lignes)
+Exposer la cible de votre projet, c'est-à-dire qui profite de la solution.
+
+5. Point unique (2 lignes)
+Exposer ce qui rend unique votre projet par rapport aux autres.
+
+6. Conseils 
+- Répéter à voix haute pour s'assurer de rester à temps.
+- Utiliser un seul chiffre fort pour illustrer votre point.
+- Parlez du problème avant la solution.
+
+7 Conseils supplémentaires
+- Restez à l'intérieur de la minute.
+- Ne pas oublier de finir par une invitation à discuter.
+
+En résumé, une accroche, un problème, une solution, une cible, un point unique et des conseils pour rester à temps.
+
+**Sources :** [S1] fiche pitch (fiche AIPM) · [S3] fiche concurrence (fiche AIPM)";;;;;
+CDP02;Qu'est-ce que je dois mettre dans la charte de projet ?;Chef de projet;"[Chef de projet] Objet : Charte de projet
+
+1. Titre du projet : [Votre projet, par exemple ""Développement d'une application mobile""]
+2. Objectif : Définir l'objectif principal du projet, en se référant à la charte de projet [S1].
+3. Périmètre : Définir ce qui est inclus et exclu dans le projet, en se référant à la charte de projet [S1].
+4. Utilisateurs : Identifier les utilisateurs cibles et leurs besoins, en se référant à la charte de projet [S1].
+5. Charte de projet : Inclure les sections suivantes :
+   - Rôle des parties prenantes (Stakeholder) : identifier les parties prenantes, leur rôle, leur impact, leur influence et leurs besoins [S3].
+   - Rôles et ressources nécessaires : identifier les rôles, les ressources nécessaires pour le projet [S3].
+   - Communication : définir la communication, sa fréquence, son format et ses destinataires [S3].
+
+En résumé, la charte de projet doit inclure les éléments suivants pour guider le projet et les parties prenantes :
+
+- Un objectif clair
+- Un périmètre bien défini
+- Les utilisateurs cibles et leurs besoins
+- Les rôles et responsabilités des parties prenantes
+- Les modalités de communication entre les parties prenantes
+- Un planning et un cadre de gestion du projet [S1, S2, S3].
+
+**Sources :** [S1] fiche planning projet (fiche AIPM) · [S3] Project Charter (fiche AIPM)";;;;;
+FLO01;Je faire de l'argent je fais comment;Comptable;"[Comptable] Pour générer de l'argent à part from les extraits fournis, vous pouvez :
+
+- Quel est le montant de l'argent que vous devez avoir au départ pour démarrer ? 
+- Votre recette couvre-t-elle vos charges ? 
+- Combien de chiffre d'affaires devez-vous atteindre au minimum la première année pour que votre projet soit rentable ? 
+- Avez-vous suffisamment d'argent chaque mois pour couvrir vos dépenses ? 
+- Est votre projet viable à long terme ?
+
+- La marge sur coûts variables est le chiffre d'affaires hors taxes moins les charges variables. Le taux de marge est la marge divisée par le chiffre d'affaires hors taxes. Le seuil de rentabilité est la division des charges fixes par le taux de marge sur coûts variables. Le point mort est la date où le seuil est atteint.
+
+- Toujours indiquer d'où vient chaque chiffre (devis, site du fournisseur). Distinguez les dépenses uniques (achat de matériel) des dépenses mensuelles (abonnements).
+
+- Faites valider votre budget par un expert-comptable avant d'engager de l'argent.
+
+**Pour un calcul exact :** écris tes charges fixes, ton chiffre d'affaires prévu et tes charges variables, par exemple « charges fixes 3 000 €, CA prévu 10 000 €, charges variables 4 000 €, quel seuil de rentabilité ? ».
+
+**Sources :** [S1] [Les prévisions financières pour vérifier la faisabilité de votre projet – Bpifrance Création](https://bpifrance-creation.fr/encyclopedie/previsions-financieres-business-plan/previsions-financieres/previsions-financieres) · [S2] [Les prévisions financières pour vérifier la faisabilité de votre projet – Bpifrance Création](https://bpifrance-creation.fr/encyclopedie/previsions-financieres-business-plan/previsions-financieres/previsions-financieres) ; [Le déposant et le coût d'une marque – INPI](https://www.inpi.fr/realiser-demarches/propriete-intellectuelle/deposant-et-cout-dune-marque) · [S3] [Le seuil de rentabilité – Bpifrance Création](https://bpifrance-creation.fr/encyclopedie/previsions-financieres-business-plan/previsions-financieres/seuil-rentabilite)";;;;;
+FIN04;Quelles dépenses prévoir pour lancer mon site ?;Ingénieur technique + Comptable;"[Ingénieur technique] Depenses pour lancer ton site :
+- Utilisation de Git et de GitHub pour le code partagé (branche par fonction et revue par un autre membre, [S1]).
+- Adoption de GitHub Projects, Trello ou Notion pour le suivi des tâches ([S1]).
+- Choix d'un seul canal de communication (Discord, Teams ou WhatsApp) et d'un compte rendu écrit après chaque réunion ([S1]).
+- Création d'un fichier README expliquant l'installation et le lancement du projet ([S1]).
+- Présentation de la technologie choisie pour chaque partie du projet, avec raisons et option de secours si nécessaire ([S2]).
+- Prévision d'un test technique de 1 à 2 jours sur la partie la plus risquée ([S2]).
+- Matériel et outils conformes aux documents officiels du fabricant (UNO R3 – Arduino Documentation; ESP32 – Espressif Systems) [S3].
+
+Temps estimé : réalisable.
+Matériel nécessaire : pas de prix donnés, demander des devis.
+Competences nécessaires : ingénieur(e) ayant connaissance des outils de version, de communication et de documentation.
+Risque : faible.
+Conclusion : Le projet est réalisable par une petite équipe d'étudiants avec un bon plan de dépenses et des compétences adaptées.
+
+**Sources :** [S1] fiche technologies par type de projet (fiche AIPM) · [S3] [UNO R3 – Arduino Documentation](https://docs.arduino.cc/hardware/uno-rev3/) ; [ESP32 – Espressif Systems](https://www.espressif.com/en/products/socs/esp32)
+
+[Comptable] Prochaine étape : 5 postes de dépenses du projet ""Site web""
+
+1.. Matériel (à estimer (devis), devis) 
+- Ordinateurs
+- Capteurs
+- Composants
+- Prototypes
+- Impression 3D
+
+2.. Logiciels et services (à estimer (devis), devis)
+- Hébergement du site ou de l'appli
+- Nom de domaine
+- Abonnements (SEO, marketing, support client)
+- API payantes
+- Publication sur les magasins d'applications
+
+3.. Personnes (à estimer (devis), hypothèse)
+- Salaires ou rémunérations
+- Stagiaires
+- Freelances
+
+4.. Création et juridique (à estimer (devis), hypothèse)
+- Frais de création de la structure
+- Dépôt de marque
+- Assurance
+- Banque
+
+5.. Marketing (à estimer (devis), hypothèse)
+- Site
+- Impression
+- Événements
+- Publicité en ligne
+
+Marge d'environ 10 % pour les frais imprévus.
+
+**Sources :** [S1] [Les prévisions financières pour vérifier la faisabilité de votre projet – Bpifrance Création](https://bpifrance-creation.fr/encyclopedie/previsions-financieres-business-plan/previsions-financieres/previsions-financieres) ; [Le déposant et le coût d'une marque – INPI](https://www.inpi.fr/realiser-demarches/propriete-intellectuelle/deposant-et-cout-dune-marque) · [S3] [Statut national étudiant-entrepreneur (SNEE) – service-public.gouv.fr](https://www.service-public.gouv.fr/particuliers/vosdroits/F32313) ; [Pépite France](https://www.pepite-france.fr/)";;;;;
+JUR08;Quelles règles RGPD pour les données de mes utilisateurs ?;Juriste + Marketing;"[Juriste] Pour respecter les règles RGPD pour vos données des utilisateurs, résumé les points clés issus des extraits [S1] et [S2] :
+
+1. **Minimisation des données** : ne collectez que les données nécessaires pour votre projet. Si vous testez, utiliser des données fictives.
+
+2. **Base légale** : pour chaque traitement de données, détermine une base légale (consentement, traitement légitime, obligation légale, intérêt légitime). 
+
+3. **Durée de conservation** : fixez une durée de conservation des données. Si vous ne savez pas, demandez conseil.
+
+4. **Sécurité des données** : chiffrer les échanges et protéger les accès (mots de passe, comptes nominatifs). Si vous utilisez des données de santé, en parlez tôt à un juriste.
+
+5. **Informer les personnes** : informer les utilisateurs sur le traitement de leurs données, les finalités, les destinataires, la durée de conservation, les droits d'accès, de rectification, d'effacement et de portabilité.
+
+6. **Demandes des personnes** : savoir répondre aux demandes des personnes concernées (accès, rectification, effacement, portabilité, opposition).
+
+7. **Registre des traitements** : tenir un registre des traitements (quelles données, pourquoi, combien de temps) pour faciliter la conformité et la gestion des demandes.
+
+**Sources :** [S1] [RGPD : par où commencer ? – CNIL](https://www.cnil.fr/fr/rgpd-par-ou-commencer) ; [Les bases légales – CNIL](https://www.cnil.fr/fr/les-bases-legales) · [S2] [RGPD : par où commencer ? – CNIL](https://www.cnil.fr/fr/rgpd-par-ou-commencer)
+
+[Marketing] Questions à poser pour décrire sa cible et vérifier une demande :
+
+1. Racontez la dernière fois que vous avez eu un problème similaire lié à la recherche de données sur votre territoire d'intérêt (par exemple, recherche de données sur le revenu moyen, la population, le chômage dans votre ville).
+2. Quels problèmes rencontrez-vous actuellement en cherchant des informations sur votre territoire ? (Exemple : difficulté à trouver des données précises, manque de temps pour analyser les données, coût élevé pour obtenir des informations).
+3. Combien de temps ou d'argent consacrez-vous à la recherche de données sur votre territoire pour prendre des décisions ou pour planifier des actions (Exemple : moins d'une heure, moins d'une journée, plus d'une journée, plusieurs semaines, plusieurs mois).
+
+**Sources :** [S1] [Données locales – INSEE](https://www.insee.fr/fr/information/3544265) · [S2] fiche persona (fiche AIPM) · [S3] [L'étude de marché : définition – Bpifrance Création](https://bpifrance-creation.fr/encyclopedie/etude-marche) ; [Données locales – INSEE](https://www.insee.fr/fr/information/3544265)";;;;;
+MKT03;Comment décrire ma cible avec un persona ?;Marketing;"[Marketing] Définir notre cible avec un persona, en partant des 3 étapes suivantes :
+
+1. Imaginer un utilisateur type, âgé de [ÂGE], vivant dans [VILLE], marié(e), avec [ENFANTS] enfants. Qui a le problème de [PROBLÈME].
+
+2. Interroger 10 à 20 personnes de cette cible, en entretien court (15 minutes), sur leur problème et pas sur l'idée.
+
+3. Vérifier la taille du marché : combien de personnes ont ce problème, dans quelle zone (une école, une ville, la France) ? [INSEE et Bpifrance Création, données locales].
+
+Note : [ÂGE], [VILLE], [ENFANTS] et [PROBLÈME] doivent être remplacés par les données du persona.
+
+**Sources :** [S1] fiche persona (fiche AIPM) · [S2] [L'étude de marché : définition – Bpifrance Création](https://bpifrance-creation.fr/encyclopedie/etude-marche) ; [Données locales – INSEE](https://www.insee.fr/fr/information/3544265) · [S3] [Comment aborder son étude de marché ? – Bpifrance Création](https://bpifrance-creation.fr/encyclopedie/letude-marche/comprendre-lessentiel/comment-aborder-son-etude-marche)";;;;;
+MIX04;Quel budget et quel planning pour mon projet sur 6 mois ?;Chef de projet + Comptable;"[Chef de projet] **Rétroplanning daté** · calcul exact fait par AIPM
+
+Du **14/12/2026** au **14/06/2027** : **182 jours** (environ 26 semaines).
+
+| Étape | Du | Au | Jalon |
+|---|---|---|---|
+| Cadrage | 14/12/2026 | 29/12/2026 | Charte validée par l'équipe |
+| Étude (besoins, existant, choix techniques) | 29/12/2026 | 29/01/2027 | Choix techniques décidés |
+| Conception (maquettes, architecture, tâches) | 29/01/2027 | 13/02/2027 | Liste des tâches répartie |
+| Réalisation du prototype (MVP) | 13/02/2027 | 29/04/2027 | Prototype qui fonctionne |
+| Tests utilisateurs et corrections | 29/04/2027 | 30/05/2027 | Retours utilisateurs intégrés |
+| Préparation de la présentation | 30/05/2027 | 14/06/2027 | Démo répétée |
+
+**À retenir :** la réalisation du prototype prend environ 40 % du temps ; chaque fin d'étape est un jalon à vérifier en équipe. Garder environ 10 % du temps (≈ 18 jours) en marge pour les imprévus.
+
+**Prochaine étape :** nommer un responsable par étape et faire un point d'avancement chaque semaine : ce qui est fini, ce qui est en retard, ce qui bloque. Les dates officielles (soutenance, rendu) se demandent au tuteur.
+
+*Formule : étapes et proportions de la fiche planning d'AIPM.*
+
+**Sources :** fiche planning projet (fiche AIPM)
+
+[Comptable] Prochaine étape : Elaborer le budget prévisionnel du projet, en listant 5 à 7 postes de dépenses avec leur description détaillée, à estimer avec des devis réels (sans prix garantis, sauf pour les tarifs officiels cités avec leur source).
+
+Postes du budget prévisionnel :
+1. **Matière première et matériel** (à estimer avec devis) 
+2. **Logiciels** (à estimer avec devis)
+3. **Hébergement** (à estimer avec devis)
+4. **Déplacements** (à estimer avec devis)
+5. **Formalités** (à estimer avec devis)
+6. **Personnel** (à estimer avec devis)
+7. **Autres coûts** (à estimer avec devis)
+
+Budget prévisionnel :
+- Seuil de rentabilité : [S2] (Bpifrance Création, 2021) 
+- Plan de financement initial : [S2] (Bpifrance Création, 2021)
+- Plan de trésorerie : [S2] (Bpifrance Création, 2021)
+- Plan de financement à 3 ans : [S2] (Bpifrance Création, 2021)
+
+Prochaine étape : Demander 2 devis par poste pour estimer le budget prévisionnel.
+
+**Sources :** [S2] [Les prévisions financières pour vérifier la faisabilité de votre projet – Bpifrance Création](https://bpifrance-creation.fr/encyclopedie/previsions-financieres-business-plan/previsions-financieres/previsions-financieres)";;;;;
+FIN08;C'est quoi la VAN et comment savoir si mon projet est rentable ?;Comptable;"[Comptable] Le VAN (Value Added Network) se réfère au chiffre d'affaires généré par l'utilisation de son activité commerciale. Il représente l'excédent entre les recettes (ventes de biens ou de services, abonnements, etc.) et les dépenses (coûts de production, salaires, loyers, impôts, etc.).
+
+Dans le cadre d'un projet de micro-entreprise, les dépenses officielles incluent :
+
+Pour un budget prévisionnel, il faut estimer les dépenses (coûts de production, salaires, loyers, impôts, etc.) et les recettes (ventes de biens ou de services, abonnements, etc.) sur une période (par exemple, le premier mois de l'année).
+
+**Pour un calcul exact :** écris tes charges fixes, ton chiffre d'affaires prévu et tes charges variables, par exemple « charges fixes 3 000 €, CA prévu 10 000 €, charges variables 4 000 €, quel seuil de rentabilité ? ».
+
+**Sources :** [S1] [Le déposant et le coût d'une marque – INPI](https://www.inpi.fr/realiser-demarches/propriete-intellectuelle/deposant-et-cout-dune-marque) ; [Comment devenir micro-entrepreneur ? – entreprendre.service-public.gouv.fr](https://entreprendre.service-public.gouv.fr/vosdroits/F23961) · [S2] [Les prévisions financières pour vérifier la faisabilité de votre projet – Bpifrance Création](https://bpifrance-creation.fr/encyclopedie/previsions-financieres-business-plan/previsions-financieres/previsions-financieres) ; [Le déposant et le coût d'une marque – INPI](https://www.inpi.fr/realiser-demarches/propriete-intellectuelle/deposant-et-cout-dune-marque) · [S3] [Statut national étudiant-entrepreneur (SNEE) – service-public.gouv.fr](https://www.service-public.gouv.fr/particuliers/vosdroits/F32313) ; [Pépite France](https://www.pepite-france.fr/)";;;;;
+TEC04;Quelles fonctionnalités garder pour la première version de mon appli ?;Ingénieur technique;"[Ingénieur technique] Pour définir la première version (MVP) de votre appli, suivez les conseils ci-après :
+
+1. Écrivez en une phrase le problème principal que votre produit résout.
+Exemple : ""Créer un outil de gestion de tâches pour organiser ses priorités.""
+
+2. Lister toutes les fonctionnalités imaginées, puis garder seulement 3 à 5 fonctionnalités indispensables pour résoudre ce problème.
+Exemple de fonctionnalités à garder :
+- Créer des tâches
+- Ajouter des priorités à ces tâches
+- Voir les tâches en cours, en attente et terminées
+- Modifier ou supprimer des tâches
+- Voir les tâches pour une journée, une semaine ou un mois
+
+3. Tout le reste va dans une liste « plus tard » : comptes utilisateurs avancés, design soigné, paiement, version mobile et web, statistiques.
+
+4. Préfère une démo qui marche sur un seul scénario à dix fonctionnalités à moitié finies.
+
+En termes de technologies, si vous choisissez une application mobile, préférez une option simple comme une application web adaptée au téléphone (site responsive ou PWA) plutôt qu'une application native. Pour ce qui est de la base de code, Flutter (langage Dart) est une bonne option simple pour Android et iOS. Pour le serveur et les comptes utilisateurs, vous pouvez utiliser Firebase ou Supabase.
+
+En fin de compte, garder 3 à 5 fonctionnalités indispensables pour résoudre le problème principal de votre appli est essentiel pour une première version.
+
+**Sources :** [S1] fiche mvp (fiche AIPM) · [S3] fiche technologies par type de projet (fiche AIPM)";;;;;
+JUR05;On veut créer une association pour notre projet, comment faire ?;Juriste;"[Juriste] Choisir un statut juridique pour créer son association :
+- Si le projet est individuel et ne vise pas à lever de fonds ou à grandir, opte pour la micro-entreprise (micro-entreprise – entreprendre.service-public.gouv.fr).
+- Sinon, si le projet à plusieurs veut grandir ou lever des fonds, choisis la SASU (Société par actions simplifiée unipersonnelle : ce qu'il faut savoir – entreprendre.service-public.gouv.fr).
+- Si le projet à plusieurs veut créer, recevoir des financements, signer des contrats, vendre, embaucher, opte pour l'association loi 1901 (fiche statuts juridiques – entreprendre.service-public.gouv.fr).
+- Si le projet collecte des données personnelles, il faut respecter le RGPD (RGPD : par où commencer ? – CNIL).
+
+**Sources :** [S1] [SAS – entreprendre.service-public.gouv.fr](https://entreprendre.service-public.gouv.fr/vosdroits/F37366) ; [SASU – entreprendre.service-public.gouv.fr](https://entreprendre.service-public.gouv.fr/vosdroits/F37383) · [S3] [RGPD : par où commencer ? – CNIL](https://www.cnil.fr/fr/rgpd-par-ou-commencer) ; [Les bases légales – CNIL](https://www.cnil.fr/fr/les-bases-legales)";;;;;
+MKT06;Comment comparer mon projet avec mes concurrents ?;Marketing;"[Marketing] Comparer votre projet avec ses concurrents, pour identifier ses avantages et ses points faibles :
+
+1. Créez un tableau comparatif des prix, des points forts et des points faibles de vos concurrents. 
+
+2. Identifiez ce que votre projet fait mieux pour votre cible précise par rapport aux autres (plus simple, moins cher, plus local, plus sûr).
+
+3. Trouvez ce qui est difficile à copier chez vos concurrents (une communauté, des données, un partenariat, une expertise).
+
+4. Ne créez pas d'inventeur de concurrents ni de chiffres : vérifiez sur leurs sites, les avis et les magasins d'applications.
+
+5. Pour estimer le marché et le chiffre d'affaires prévisionnel, utilisez au moins deux méthodes de calcul, comme la méthode de l'offre et la méthode de l'offre et de la demande.
+
+6. Pour estimer le marché et le chiffre d'affaires prévisionnel, vérifiez que le besoin existe, que la concurrence ne le couvre pas déjà, et que le marché accepte un nouvel entrant.
+
+7. Pour estimer le marché et le chiffre d'affaires prévisionnel, utilisez au moins deux méthodes de calcul, comme la méthode de l'offre et la méthode de l'offre et de la demande.
+
+7. Pour rendre votre projet crédible auprès des banques et partenaires, utilisez ces informations pour estimer le chiffre d'affaires prévisionnel et pour justifier la viabilité financière de votre projet.
+
+**Sources :** [S1] fiche concurrence (fiche AIPM) · [S3] [L'étude de marché : définition – Bpifrance Création](https://bpifrance-creation.fr/encyclopedie/etude-marche)";;;;;

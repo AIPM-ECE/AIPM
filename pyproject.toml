@@ -37,3 +37,9 @@ target-version = "py312"
 
 [tool.ruff.lint.isort]
 known-first-party = ["aipm_agents", "aipm_backend", "aipm_ingestion"]
+
+[tool.ruff.lint.per-file-ignores]
+# metis/ : prototype Streamlit Mêtis (fusion-aipm). Longues chaînes de texte découpées dans des listes,
+# exceptions larges voulues pour que l'appli reste debout si Ollama ou un fichier manque, et `_` est la
+# traduction maison FR/EN (pas gettext).
+"metis/**" = ["ISC004", "BLE001", "SIM102", "SIM117", "INT001", "PLW1510", "S110"]

@@ -1,0 +1,16 @@
+[client]
+# Cache le bouton « Deploy » et le menu développeur (inutiles pour l'utilisateur)
+toolbarMode = "minimal"
+
+[theme]
+base = "dark"
+primaryColor = "#7aa2ff"
+backgroundColor = "#0f1218"
+secondaryBackgroundColor = "#181c24"
+textColor = "#e5e7eb"
+borderColor = "#2a303c"
+showWidgetBorder = true
+baseRadius = "0.6rem"
+
+[browser]
+gatherUsageStats = false

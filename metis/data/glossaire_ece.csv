@@ -1,0 +1,38 @@
+terme,variantes,definition,modele_ece
+Charte de projet,project charter|charte,"Document qui lance officiellement le projet : objectif, périmètre, parties prenantes, jalons, budget et chef de projet. Il donne le mandat à l'équipe.",Project Charter
+Vision du projet,project vision|vision,Phrase courte qui dit ce que le projet doit changer et pour qui. Elle guide toutes les décisions.,Project Vision Template
+Périmètre,scope|contenu du projet|scope statement|énoncé du périmètre,"Ce que le projet fait et, aussi important, ce qu'il ne fait pas. Écrit dès le cadrage pour éviter les ajouts en cours de route.",Scope_Statement_Template
+Livrable,deliverable|livrables|deliverables,"Résultat concret et vérifiable remis à une étape du projet (rapport, prototype, présentation…).",Project_Charter_Form_Deliverables
+Jalon,milestone|jalons|milestones,"Date clé qui marque la fin d'une étape ou la remise d'un livrable. Un jalon n'a pas de durée.",Project_Plan_Template
+WBS,work breakdown structure|organigramme des tâches|découpage des tâches,"Découpage hiérarchique de tout le travail du projet en lots puis en tâches assez petites pour être estimées et confiées.",Project Workbook
+Diagramme de Gantt,gantt,"Planning en barres : chaque tâche est une barre placée sur une ligne de temps, avec ses dates de début et de fin.",Project_Plan_Template
+Chemin critique,critical path,"Suite de tâches qui détermine la durée totale du projet : tout retard sur l'une d'elles retarde la fin du projet.",
+PERT,diagramme pert,"Réseau des tâches et de leurs dépendances, qui sert à trouver le chemin critique et à estimer les durées.",
+RACI,matrice raci|ram|matrice des responsabilités|responsibility assignment matrix,"Tableau qui dit, pour chaque tâche, qui la Réalise, qui en est Responsable (Accountable), qui est Consulté et qui est Informé.",RAM_Template
+Partie prenante,stakeholder|parties prenantes|stakeholders,"Personne ou groupe concerné par le projet ou qui peut l'influencer : client, utilisateurs, tuteur, sponsor, équipe…",Stakeholder Ethics Analysis
+Sponsor,commanditaire,"Personne qui soutient le projet, en défend l'intérêt et valide les grandes décisions.",
+Plan de communication,communication plan,"Qui reçoit quelle information, quand, par quel moyen et de qui. Il évite que des parties prenantes soient oubliées.",Communication_Plan_Template
+Registre des risques,risk register|gestion des risques|risk management plan,"Liste des risques du projet avec leur probabilité, leur impact, leur criticité, leur responsable et les actions prévues.",Risk_Management_Plan_Template
+Criticité,risk score|score de risque,"Probabilité × impact d'un risque. Dans Mêtis, notés de 1 à 3 : 6 et plus = critique, 3 à 5 = modéré.",Planning_Risk_Evaluation_Checklist
+Registre des problèmes,issue log|journal des problèmes|issue,"Liste des problèmes déjà survenus (contrairement aux risques, qui peuvent arriver), avec responsable et date de résolution.",Issue_Log_Template
+Demande de changement,change request|change log|gestion du changement,"Demande formelle de modifier le périmètre, le planning ou le budget. Elle est évaluée puis acceptée ou refusée, et tracée.",Change Request Form
+Rapport d'avancement,status report|rapport de statut|point d'avancement,"Point régulier sur ce qui est fait, ce qui reste, les retards, les risques et les décisions attendues.",Monthly_Status_Report_Template
+Retour d'expérience,lessons learned|rex|leçons apprises,"Bilan de ce qui a bien marché et de ce qu'il faut changer, fait en fin de projet ou d'étape.",Lessons_Learned_Checklist_Template
+Ordre du jour,meeting agenda|agenda de réunion|compte rendu,"Liste des sujets d'une réunion, avec la durée et la personne qui présente chaque point. Envoyé avant la réunion.",Meeting Agenda
+Business case,étude d'opportunité|dossier d'investissement,"Argumentaire qui justifie le projet : problème, solutions possibles, coûts, bénéfices et risques de chacune.",Business Case Alternatives Analysis Template
+Analyse coûts-bénéfices,cost benefit analysis|coût bénéfice,"Comparaison chiffrée de ce que le projet coûte et de ce qu'il rapporte, pour décider s'il vaut la peine.",Cost Benefit Analysis
+VAN,npv|valeur actuelle nette|net present value,"Somme des gains futurs d'un projet ramenés à leur valeur d'aujourd'hui, moins l'investissement. Positive : le projet crée de la valeur.",NPV_IRR Calculator
+TRI,irr|taux de rentabilité interne|internal rate of return,"Taux pour lequel la VAN d'un projet est nulle. On le compare au coût de l'argent pour juger la rentabilité.",NPV_IRR Calculator
+Résumé exécutif,executive summary|synthèse,"Une page qui résume le projet pour un décideur pressé : problème, solution, coûts, bénéfices, demande.",Executive Summary Template
+Cas d'utilisation,use case|cas d'usage,"Description de ce qu'un utilisateur fait avec le produit, étape par étape, pour atteindre un but.",Use_Case_Template
+Plan de capacité,capacity plan|charge|capacité,"Comparaison entre le travail à faire et le temps réellement disponible dans l'équipe.",Capacity Plan
+MVP,produit minimum viable|minimum viable product|prototype,"Première version la plus simple du produit qui permet de tester l'idée auprès de vrais utilisateurs.",
+KPI,indicateur clé|indicateur de performance|key performance indicator,"Chiffre suivi régulièrement pour savoir si le projet atteint ses objectifs (ex. : taux de tâches finies à temps).",
+SMART,objectif smart,"Objectif Spécifique, Mesurable, Atteignable, Réaliste et Temporellement défini.",
+Agile,scrum|sprint|méthode agile,"Façon de travailler par courtes itérations (sprints), avec un produit qui s'améliore à chaque tour et des retours fréquents.",Collaborative Methodology Worksheet
+Kanban,tableau kanban,"Tableau à colonnes (À faire, En cours, Terminé) où l'on déplace les tâches pour voir l'avancement d'un coup d'œil.",
+Cycle en V,cascade|waterfall,"Méthode où les étapes s'enchaînent dans l'ordre (besoins, conception, réalisation, tests) sans retour en arrière prévu.",
+SWOT,forces faiblesses|analyse swot,"Tableau des forces et faiblesses (internes) et des opportunités et menaces (externes) du projet.",
+RGPD,gdpr|données personnelles,"Règlement européen sur la protection des données personnelles : il s'applique dès qu'on collecte des données sur des personnes.",
+SPI,schedule performance index|indice de performance des délais,"Valeur acquise / valeur planifiée. Au-dessous de 1, le projet est en retard sur son planning.",
+CPI,cost performance index|indice de performance des coûts,"Valeur acquise / coût réel. Au-dessous de 1, le projet dépense plus que prévu pour le travail fait.",Cost Management Plan

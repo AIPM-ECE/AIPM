@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+.env
+data/feedback/
+eval/results/
+data/index/
+data/projets/
+data/cache/
+data/preferences.json
+data/comptes.json
+data/disposition.json
+data/langue_manques.txt
