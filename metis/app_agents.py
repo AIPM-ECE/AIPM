@@ -471,8 +471,8 @@ h1, h2, h3 {letter-spacing: -0.01em;}
 [class*="st-key-pas_"]:hover .aipm-aller {opacity:1;}
 .aipm-pas.ferme {opacity:.55;}
 [class*="st-key-pas_"]:hover .aipm-pas.ferme {transform:none; border-color:var(--aipm-bord); background:var(--aipm-carte);}
-.aipm-pres {border:1px solid var(--aipm-bord); border-radius:12px; padding:.9rem 1rem; background:var(--aipm-carte);
-  height:10.5rem; overflow:hidden; margin-bottom:.4rem;}
+.aipm-pres-grille {display:grid; grid-template-columns:repeat(auto-fit, minmax(11rem, 1fr)); gap:1rem; margin:.2rem 0 1.2rem;}
+.aipm-pres {border:1px solid var(--aipm-bord); border-radius:12px; padding:.9rem 1rem; background:var(--aipm-carte);}
 .aipm-pas {min-height:8.2rem;}
 .aipm-pres b {display:block; margin:.3rem 0 .3rem; font-size:1.02rem;}
 .aipm-pres .aipm-muted {font-size:.9rem; line-height:1.45;}
@@ -1140,35 +1140,22 @@ def _accueil_intro(mem: dict) -> None:
     )
 
 
-# Présentation de Mêtis : 4 cartes de même taille, une phrase chacune (icône Material, titre, texte)
+# Présentation de Mêtis : 3 cartes courtes (icône Material, titre, texte), dans une grille CSS pour
+# qu'elles aient toujours la même taille sans couper le texte.
 PRESENTATION = [
-    (
-        "lightbulb",
-        "C'est quoi ?",
-        "Un chef de projet IA : 5 agents étudient ton idée et t'aident à la mener.",
-    ),
-    ("school", "Pour qui ?", "Les étudiants ingénieurs en projet d'équipe : PFE, PBP, hackathon."),
-    (
-        "target",
-        "La cible",
-        "Équipes de 1 à 6, peu de temps, peu de budget, débutantes en gestion de projet.",
-    ),
-    (
-        "flag",
-        "Les objectifs",
-        "Valider la faisabilité, planifier, suivre les risques, outiller l'équipe.",
-    ),
+    ("lightbulb", "C'est quoi ?", "Une plateforme intelligente pour la gestion de projet."),
+    ("groups", "Pour qui ?", "Toute personne qui veut monter son projet."),
+    ("flag", "Les objectifs", "Valider l'idée, planifier, suivre les risques."),
 ]
 
 
 def _accueil_presentation(mem: dict) -> None:
-    for col, (icone, titre, texte) in zip(st.columns(4), PRESENTATION):
-        col.markdown(
-            f'<div class="aipm-pres"><span class="material-symbols-rounded">{icone}</span>'
-            f'<b>{_(titre)}</b><span class="aipm-muted">{_(texte)}</span></div>',
-            unsafe_allow_html=True,
-        )
-    st.write("")
+    cartes = "".join(
+        f'<div class="aipm-pres"><span class="material-symbols-rounded">{icone}</span>'
+        f'<b>{_(titre)}</b><span class="aipm-muted">{_(texte)}</span></div>'
+        for icone, titre, texte in PRESENTATION
+    )
+    st.markdown(f'<div class="aipm-pres-grille">{cartes}</div>', unsafe_allow_html=True)
 
 
 def _accueil_etapes(mem: dict) -> None:
@@ -1448,7 +1435,7 @@ def cle_champ(nom: str) -> str:
 
 def liste(cle: str, valeur: str, zone=st) -> str:
     """Liste déroulante des choix connus + « Autre… » qui ouvre une zone de texte."""
-    libelle = {c: l for c, l, _ in memoire.CHAMPS}[cle]
+    libelle = dict((c, l) for c, l, _ in memoire.CHAMPS)[cle]
     options = memoire.CHOIX[cle]
     if cle in memoire.MULTIPLES:
         valeurs = [v.strip() for v in valeur.split(",") if v.strip()] if valeur else []
@@ -3542,7 +3529,7 @@ def _barre_equipe(mem_barre: dict) -> None:
     eteints = memoire.inactifs(mem_barre)
     coupees = memoire.taches_inactives(mem_barre)
     for agent in ordre("agents"):
-        _initiales, couleur = STYLE[agent]
+        initiales, couleur = STYLE[agent]
         cases_agent = [c for c in CASES if c["agent"] == agent]
         actives = [c for c in cases_agent if c["cle"] not in coupees]
         nb = sum(1 for c in actives if c["cle"] in mem_barre["tableau"])
