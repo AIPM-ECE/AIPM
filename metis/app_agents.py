@@ -473,7 +473,7 @@ h1, h2, h3 {letter-spacing: -0.01em;}
 [class*="st-key-pas_"]:hover .aipm-pas.ferme {transform:none; border-color:var(--aipm-bord); background:var(--aipm-carte);}
 .aipm-pres-grille {display:grid; grid-template-columns:repeat(auto-fit, minmax(11rem, 1fr)); gap:1rem; margin:.2rem 0 1.2rem;}
 .aipm-pres {border:1px solid var(--aipm-bord); border-radius:12px; padding:.9rem 1rem; background:var(--aipm-carte);}
-.aipm-pas {min-height:8.2rem;}
+.aipm-pas {min-height:10rem;}
 .aipm-pres b {display:block; margin:.3rem 0 .3rem; font-size:1.02rem;}
 .aipm-pres .aipm-muted {font-size:.9rem; line-height:1.45;}
 .aipm-pres .material-symbols-rounded {font-family:"Material Symbols Rounded"; font-size:1.7rem; line-height:1;
@@ -1140,12 +1140,11 @@ def _accueil_intro(mem: dict) -> None:
     )
 
 
-# Présentation de Mêtis : 3 cartes courtes (icône Material, titre, texte), dans une grille CSS pour
+# Présentation de Mêtis : 2 cartes courtes (icône Material, titre, texte), dans une grille CSS pour
 # qu'elles aient toujours la même taille sans couper le texte.
 PRESENTATION = [
     ("lightbulb", "C'est quoi ?", "La plateforme intelligente de gestion de projet."),
     ("groups", "Pour qui ?", "Toute personne qui veut monter son projet."),
-    ("smart_toy", "Comment ?", "5 agents IA étudient ton projet et te guident à chaque étape."),
 ]
 
 
