@@ -472,7 +472,8 @@ h1, h2, h3 {letter-spacing: -0.01em;}
 .aipm-pas.ferme {opacity:.55;}
 [class*="st-key-pas_"]:hover .aipm-pas.ferme {transform:none; border-color:var(--aipm-bord); background:var(--aipm-carte);}
 .aipm-pres {border:1px solid var(--aipm-bord); border-radius:12px; padding:.9rem 1rem; background:var(--aipm-carte);
-  min-height:11.5rem; margin-bottom:1rem;}
+  height:10.5rem; overflow:hidden; margin-bottom:.4rem;}
+.aipm-pas {min-height:8.2rem;}
 .aipm-pres b {display:block; margin:.3rem 0 .3rem; font-size:1.02rem;}
 .aipm-pres .aipm-muted {font-size:.9rem; line-height:1.45;}
 .aipm-pres .material-symbols-rounded {font-family:"Material Symbols Rounded"; font-size:1.7rem; line-height:1;
@@ -1133,87 +1134,54 @@ def _accueil_intro(mem: dict) -> None:
     gauche.image(str(LOGOS / THEME["logo"]), width=380)
     mes_projets(droite)
     st.markdown(
-        '<p class="aipm-muted" style="font-size:1.05rem;margin-top:-.6rem">Le chef de projet IA des '
-        "étudiants ingénieurs : de l'idée au projet piloté, en 3 étapes. Gratuit, sur ton ordinateur.</p>",
+        '<p class="aipm-muted" style="font-size:1.05rem;margin-top:-.6rem">De l\'idée au projet piloté, '
+        "en 3 étapes. Sources vérifiées, calculs exacts, tout reste sur ton ordinateur.</p>",
         unsafe_allow_html=True,
     )
 
 
-# Présentation de Mêtis : (icône Material, titre, texte)
+# Présentation de Mêtis : 4 cartes de même taille, une phrase chacune (icône Material, titre, texte)
 PRESENTATION = [
     (
         "lightbulb",
-        "Mêtis, c'est quoi ?",
-        "Une application qui accompagne un projet étudiant de l'idée à la soutenance. Une équipe de 5 agents IA "
-        "(chef de projet, ingénieur, marketing, comptable, juriste) étudie ton projet, dit s'il est faisable, "
-        "puis t'aide à le piloter : plan, charte, Gantt, WBS, risques et outils de l'équipe.",
+        "C'est quoi ?",
+        "Un chef de projet IA : 5 agents étudient ton idée et t'aident à la mener.",
     ),
-    (
-        "school",
-        "Pour qui ?",
-        "Les étudiants ingénieurs qui lancent un projet en équipe : projet de fin d'études, PBP, hackathon, "
-        "startup étudiante. Et les encadrants, qui suivent l'avancement des projets.",
-    ),
+    ("school", "Pour qui ?", "Les étudiants ingénieurs en projet d'équipe : PFE, PBP, hackathon."),
     (
         "target",
         "La cible",
-        "Des équipes de 1 à 6 personnes, sans expérience de la gestion de projet, avec peu de temps et peu de "
-        "budget, qui ont besoin de réponses fiables en droit, finances, marketing et technique.",
+        "Équipes de 1 à 6, peu de temps, peu de budget, débutantes en gestion de projet.",
     ),
     (
         "flag",
         "Les objectifs",
-        "Savoir vite si l'idée tient la route ; ne rien oublier (statut, budget, RGPD, concurrence) ; obtenir "
-        "un plan daté et un registre des risques ; travailler avec Jira, Slack et Google Agenda.",
-    ),
-    (
-        "verified",
-        "Pourquoi s'y fier ?",
-        "Les agents s'appuient sur une base de connaissances : des fiches vérifiées, avec leurs sources "
-        "officielles. Les calculs (cotisations, TVA, marges, dates) sont faits par le code. Si la base ne "
-        "couvre pas la question, Mêtis le dit au lieu d'inventer.",
-    ),
-    (
-        "lock",
-        "Tes données",
-        "Tout tourne sur ton ordinateur avec le modèle Hermes 3 : rien ne part sur Internet. Chaque compte ne "
-        "voit que ses propres projets.",
+        "Valider la faisabilité, planifier, suivre les risques, outiller l'équipe.",
     ),
 ]
 
 
 def _accueil_presentation(mem: dict) -> None:
-    for rangee in (PRESENTATION[:3], PRESENTATION[3:]):
-        for col, (icone, titre, texte) in zip(st.columns(3), rangee):
-            col.markdown(
-                f'<div class="aipm-pres"><span class="material-symbols-rounded">{icone}</span>'
-                f'<b>{_(titre)}</b><span class="aipm-muted">{_(texte)}</span></div>',
-                unsafe_allow_html=True,
-            )
+    for col, (icone, titre, texte) in zip(st.columns(4), PRESENTATION):
+        col.markdown(
+            f'<div class="aipm-pres"><span class="material-symbols-rounded">{icone}</span>'
+            f'<b>{_(titre)}</b><span class="aipm-muted">{_(texte)}</span></div>',
+            unsafe_allow_html=True,
+        )
     st.write("")
 
 
 def _accueil_etapes(mem: dict) -> None:
     ph = gestion.phase(mem)
     pas = [
-        (
-            "Écris le cahier des charges",
-            "Raconte ton idée : Mêtis remplit la fiche. Ajoute tes documents et tes risques.",
-            PAGE_CAHIER,
-            True,
-        ),
+        ("Démarrer un projet", "Ton idée, ton équipe, tes moyens.", PAGE_CAHIER, True),
         (
             "Étude de faisabilité",
-            "Les 5 agents étudient ton projet (16 sous-tâches) et rendent un verdict.",
+            "5 agents étudient le projet et rendent un verdict.",
             PAGE_FAISA,
             ph >= 1,
         ),
-        (
-            "Gère ton projet",
-            "Si c'est faisable : plan, charte, Gantt, WBS et outils (Jira, Slack, Google Agenda).",
-            PAGE_GESTION,
-            ph >= 3,
-        ),
+        ("Gestion de projet", "Plan, Gantt, WBS, risques et outils.", PAGE_GESTION, ph >= 3),
     ]
     # Chaque carte est cliquable : un lien de page invisible la recouvre (CSS .st-key-pas_N), ce qui garde
     # la session. Une étape pas encore ouverte reste grisée : on avance dans l'ordre.
@@ -1337,8 +1305,7 @@ VISITE = [
         ".st-key-sb_menu",
         "menu",
         "Le menu",
-        "Ton chemin en 3 étapes : 1. Cahier des charges, 2. Étude de faisabilité, 3. Projet. Une étape s'ouvre "
-        "quand la précédente est faite.",
+        "3 étapes : démarrer, étudier la faisabilité, gérer. Chacune s'ouvre quand la précédente est faite.",
     ),
     (
         ".st-key-acc_presentation",
@@ -1350,14 +1317,13 @@ VISITE = [
         ".st-key-acc_etapes",
         "route",
         "Les 3 étapes",
-        "Écris le cahier des charges, laisse les agents étudier la faisabilité, puis gère ton projet. Si le "
-        "projet n'est pas faisable, on le réinitialise et on revoit le cahier des charges.",
+        "Pas faisable : on réinitialise et on revoit la fiche. Faisable : la gestion de projet s'ouvre.",
     ),
     (
         ".st-key-acc_actions",
         "bolt",
         "Pour démarrer",
-        "« Commencer » ouvre le cahier des charges. « Voir le tuto » relance cette visite quand tu veux.",
+        "« Commencer » ouvre « Démarrer un projet ». « Voir le tuto » relance cette visite quand tu veux.",
     ),
     (
         ".st-key-chatbot_bouton",
@@ -1400,7 +1366,7 @@ VISITE = [
         None,
         "rocket_launch",
         "À toi de jouer !",
-        "Commence par « 1. Cahier des charges » : raconte ton idée dans le chat, Mêtis remplit la fiche pour toi.",
+        "Commence par « 1. Démarrer un projet » : raconte ton idée dans le chat, Mêtis remplit la fiche pour toi.",
     ),
 ]
 VISITE_ADMIN = (
@@ -1598,24 +1564,24 @@ def chat_projet(projet: dict, brouillon: dict, enregistre: dict | None = None) -
     st.rerun()
 
 
-RUBRIQUES_CAHIER = ["Description", "Documents", "Risques"]
+RUBRIQUES_CAHIER = ["Fiche projet", "Documents", "Risques"]
 
 
 def page_cahier() -> None:
     mem = memoire.charger()
     etape(
-        1, "Cahier des charges" + (f" : {mem['projet']['nom']}" if mem["projet"].get("nom") else "")
+        1, "Démarrer un projet" + (f" : {mem['projet']['nom']}" if mem["projet"].get("nom") else "")
     )
     if demande := st.session_state.pop("rubrique_cahier_demandee", None):
         st.session_state.rubrique_cahier = demande
-    st.session_state.setdefault("rubrique_cahier", "Description")
+    st.session_state.setdefault("rubrique_cahier", "Fiche projet")
     rubrique = (
         st.segmented_control(
             "Rubrique", RUBRIQUES_CAHIER, key="rubrique_cahier", label_visibility="collapsed"
         )
-        or "Description"
+        or "Fiche projet"
     )
-    if rubrique == "Description":
+    if rubrique == "Fiche projet":
         cahier_description(mem)
     elif rubrique == "Documents":
         if not _sans_projet("la liste des documents"):
@@ -1632,7 +1598,7 @@ def page_cahier() -> None:
         )
         if gestion.phase(mem) >= 2:
             bas[1].caption(
-                "L'étude est déjà faite. Si tu changes le cahier des charges, relance-la pour mettre "
+                "L'étude est déjà faite. Si tu changes la fiche projet, relance-la pour mettre "
                 "le verdict à jour."
             )
 
@@ -1698,7 +1664,7 @@ def cahier_description(mem: dict) -> None:
             st.session_state.brouillon_projet, st.session_state.chat_projet = {}, []
             st.session_state.chat_projet_multiples = {}
             st.session_state.message_flash = (
-                "Cahier des charges enregistré : place à l'étude de faisabilité."
+                "Fiche projet enregistrée : place à l'étude de faisabilité."
             )
             st.switch_page(PAGE_FAISA)
     if mem["projet"]:
@@ -1940,7 +1906,7 @@ def reinitialiser_projet(mem: dict) -> None:
     memoire.noter(mem, "Chef de projet", "Projet réinitialisé : étude, Gantt et risques effacés")
     memoire.sauver(mem)
     st.session_state.message_flash = (
-        "Projet réinitialisé : revois le cahier des charges puis relance l'étude."
+        "Projet réinitialisé : revois la fiche projet puis relance l'étude."
     )
 
 
@@ -1962,7 +1928,7 @@ def popover_reinitialiser(mem: dict, cle: str, zone=st) -> None:
     with zone.popover("Réinitialiser", icon=":material/restart_alt:", use_container_width=True):
         st.markdown("**Réinitialiser le projet**")
         st.caption(
-            "Efface l'étude, le verdict, le Gantt et les risques. Le cahier des charges et ce que "
+            "Efface l'étude, le verdict, le Gantt et les risques. La fiche projet et ce que "
             "Mêtis retient sont gardés."
         )
         if st.button("Oui, tout réinitialiser", type="primary", key=cle):
@@ -1987,9 +1953,9 @@ def page_faisabilite() -> None:
     etape(2, "Étude de faisabilité" + (f" : {nom}" if nom else ""))
     if not mem["projet"]:
         verrou(
-            "Écris d'abord le cahier des charges : l'étude part de ta fiche projet.",
+            "Décris d'abord ton projet : l'étude part de sa fiche.",
             PAGE_CAHIER,
-            "Étape 1 : cahier des charges",
+            "Étape 1 : démarrer un projet",
         )
         return
 
@@ -2044,12 +2010,12 @@ def page_faisabilite() -> None:
     if f.get("decision") == "go":
         st.success(
             "Le projet est faisable : la gestion de projet est ouverte. Mêtis a préparé le Gantt et les "
-            "risques de départ à partir du cahier des charges et de la base de connaissances.",
+            "risques de départ à partir de la fiche projet et de la base de connaissances.",
             icon=":material/rocket_launch:",
         )
         bas = st.columns([2, 1, 1])
         bas[0].page_link(
-            PAGE_GESTION, label="Étape 3 : gérer le projet", icon=":material/arrow_forward:"
+            PAGE_GESTION, label="Étape 3 : gestion de projet", icon=":material/arrow_forward:"
         )
         with bas[1].popover(
             "Journal de l'étude", icon=":material/history:", use_container_width=True
@@ -2057,14 +2023,12 @@ def page_faisabilite() -> None:
             journal(mem, 40)
     elif f["verdict"] == "non_faisable":
         st.error(
-            "Le projet n'est pas faisable en l'état. Réinitialise-le, ajuste le cahier des charges (durée, "
+            "Le projet n'est pas faisable en l'état. Réinitialise-le, ajuste la fiche projet (durée, "
             "budget, périmètre, équipe) puis relance l'étude.",
             icon=":material/block:",
         )
         if st.button(
-            "Réinitialiser et revoir le cahier des charges",
-            type="primary",
-            icon=":material/restart_alt:",
+            "Réinitialiser et revoir la fiche projet", type="primary", icon=":material/restart_alt:"
         ):
             reinitialiser_projet(mem)
             st.switch_page(PAGE_CAHIER)
@@ -2125,13 +2089,11 @@ RUBRIQUES_PROJET = ["Plan", "Charte", "Gantt", "WBS", "Outils"]
 def page_gestion() -> None:
     mem = memoire.charger()
     nom = mem["projet"].get("nom", "")
-    etape(3, "Projet" + (f" : {nom}" if nom else ""))
+    etape(3, "Gestion de projet" + (f" : {nom}" if nom else ""))
     ph = gestion.phase(mem)
     if ph < 3:
         if ph == 0:
-            verrou(
-                "Écris d'abord le cahier des charges.", PAGE_CAHIER, "Étape 1 : cahier des charges"
-            )
+            verrou("Décris d'abord ton projet.", PAGE_CAHIER, "Étape 1 : démarrer un projet")
         else:
             verrou(
                 "La gestion de projet s'ouvre quand l'étude de faisabilité conclut que le projet est faisable.",
@@ -2388,7 +2350,7 @@ def chatbot_contenu() -> None:
         + (
             f"Les agents répondent pour <b>{nom or 'ton projet'}</b>. Tu peux enchaîner : « et pour le budget ? »"
             if mem["projet"]
-            else "Astuce : écris d'abord le cahier des charges pour des réponses adaptées."
+            else "Astuce : décris d'abord ton projet pour des réponses adaptées."
         )
         + "</p>",
         unsafe_allow_html=True,
@@ -2845,7 +2807,7 @@ def _sans_projet(quoi: str) -> bool:
         "Décrire mon projet",
         icon=":material/arrow_forward:",
         on_click=aller_rubrique,
-        args=("cahier", "Description"),
+        args=("cahier", "Fiche projet"),
         key=f"decrire_{quoi}",
     )
     return True
@@ -3123,15 +3085,16 @@ def rubrique_risques(mem: dict) -> None:
     )
     existants = {r.get("titre") for r in mem.get("risques", [])}
     nouveaux = [r for r in gestion.risques_suggeres(mem["projet"]) if r["titre"] not in existants]
-    if nouveaux and st.button(
-        f"Ajouter les {len(nouveaux)} risque(s) proposés par Mêtis",
-        icon=":material/auto_awesome:",
-        type="primary" if not mem.get("risques") else "secondary",
-    ):
-        mem["risques"] = mem.get("risques", []) + nouveaux
-        memoire.noter(mem, "Risques", f"{len(nouveaux)} risques proposés ajoutés")
-        memoire.sauver(mem)
-        st.rerun()
+    if nouveaux:
+        if st.button(
+            f"Ajouter les {len(nouveaux)} risque(s) proposés par Mêtis",
+            icon=":material/auto_awesome:",
+            type="primary" if not mem.get("risques") else "secondary",
+        ):
+            mem["risques"] = mem.get("risques", []) + nouveaux
+            memoire.noter(mem, "Risques", f"{len(nouveaux)} risques proposés ajoutés")
+            memoire.sauver(mem)
+            st.rerun()
 
     valides = gestion.risques_valides(mem.get("risques", []))
     if valides:
@@ -3404,10 +3367,7 @@ if not utilisateur():
 # ================================================================== navigation et barre latérale
 PAGE_ACCUEIL = st.Page(page_accueil, title="Accueil", icon=":material/home:", default=True)
 PAGE_CAHIER = st.Page(
-    page_cahier,
-    title="1. Cahier des charges",
-    icon=":material/edit_note:",
-    url_path="cahier-des-charges",
+    page_cahier, title="1. Démarrer un projet", icon=":material/edit_note:", url_path="demarrer"
 )
 PAGE_FAISA = st.Page(
     page_faisabilite,
@@ -3416,7 +3376,7 @@ PAGE_FAISA = st.Page(
     url_path="faisabilite",
 )
 PAGE_GESTION = st.Page(
-    page_gestion, title="3. Projet", icon=":material/rocket_launch:", url_path="projet"
+    page_gestion, title="3. Gestion de projet", icon=":material/rocket_launch:", url_path="projet"
 )
 PAGE_DONNEES = st.Page(
     page_donnees, title="Tableau de bord", icon=":material/insights:", url_path="tableau-de-bord"
@@ -3452,11 +3412,11 @@ def menu_lateral(mem_barre: dict) -> None:
     etapes = [
         (
             PAGE_CAHIER,
-            "1. Cahier des charges",
+            "1. Démarrer un projet",
             ":material/edit_note:",
             True,
             ph >= 1,
-            "Ta fiche projet, tes documents et tes risques.",
+            "L'idée, l'équipe, les moyens, les documents et les risques.",
         ),
         (
             PAGE_FAISA,
@@ -3464,11 +3424,11 @@ def menu_lateral(mem_barre: dict) -> None:
             ":material/fact_check:",
             ph >= 1,
             ph >= 3,
-            "S'ouvre quand le cahier des charges est enregistré.",
+            "S'ouvre quand la fiche projet est enregistrée.",
         ),
         (
             PAGE_GESTION,
-            "3. Projet",
+            "3. Gestion de projet",
             ":material/rocket_launch:",
             ph >= 3,
             False,
@@ -3520,7 +3480,7 @@ def _barre_projets(mem_barre: dict) -> None:
             icon=":material/edit:",
             use_container_width=True,
             on_click=aller_rubrique,
-            args=("cahier", "Description"),
+            args=("cahier", "Fiche projet"),
         )
     autres = [d for d in memoire.lister() if d["id"] != memoire.actif()]
     if autres:

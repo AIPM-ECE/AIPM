@@ -156,7 +156,7 @@ Projet académique réalisé dans le cadre du cours PBP à l'ECE Paris.
 `metis/` contient Mêtis, le prototype Streamlit du groupe G2.5 qui réunit les briques de ce dépôt
 (tableau de bord), de PMA_Project (Gantt, risques, rapport Word) et d'aipm-rag (connecteur Jira).
 Il tourne seul, en local, avec Ollama (Hermes 3) et ne touche pas au backend ni au frontend :
-cahier des charges, étude de faisabilité par 5 agents, puis gestion de projet (plan, charte, Gantt,
+démarrage du projet, étude de faisabilité par 5 agents, puis gestion de projet (plan, charte, Gantt,
 WBS, Jira, Slack, Google Agenda) et un assistant de questions avec sources.
 
 Lancement et tests : voir [`metis/README.md`](metis/README.md)

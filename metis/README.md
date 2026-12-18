@@ -26,12 +26,12 @@ Tout tourne **sur le PC**, gratuitement : Python, Streamlit et le modèle Hermes
 
 | Case du schéma | Dans l'appli | Repris de |
 |---|---|---|
-| Faisabilité, Lancer, Réinitialiser projet | Page **2. Étude de faisabilité** : « Lancer l'étude », verdict du Chef de projet ; s'il n'est pas faisable, « Réinitialiser » renvoie au cahier des charges ; s'il l'est, la page **3. Projet** s'ouvre | Mêtis |
-| Diagramme de Gantt + JIRA | **3. Projet**, rubriques **Gantt** et **Outils** : Gantt modifiable, retards, fichier CSV pour Jira ; connecteur Jira Cloud : création des tickets, lien tâche ↔ ticket, synchronisation des statuts dans les deux sens | Gantt de [PMA_Project](https://github.com/ayoubbelmaati/PMA_Project) ; connecteur Jira d'[aipm-rag](https://github.com/eniolaomotee/aipm-rag) ; étapes du rétroplanning de Mêtis |
-| Étapes pour mener le projet | **3. Projet**, rubriques **Plan** (synthèse, 5 actions, 16 sous-tâches), **Charte** (assemblée par le code) et **WBS** (phases et lots tirés de la base de connaissances) | Mêtis |
-| Outils de l'équipe | **3. Projet**, rubrique **Outils** : Jira, Slack (webhook `AIPM_SLACK_WEBHOOK`, point d'avancement), Google Agenda (fichier .ics et liens par jalon, sans compte Google) | Mêtis |
+| Faisabilité, Lancer, Réinitialiser projet | Page **2. Étude de faisabilité** : « Lancer l'étude », verdict du Chef de projet ; s'il n'est pas faisable, « Réinitialiser » renvoie à la fiche projet ; s'il l'est, **3. Gestion de projet** s'ouvre | Mêtis |
+| Diagramme de Gantt + JIRA | **3. Gestion de projet**, rubriques **Gantt** et **Outils** : Gantt modifiable, retards, fichier CSV pour Jira ; connecteur Jira Cloud : création des tickets, lien tâche ↔ ticket, synchronisation des statuts dans les deux sens | Gantt de [PMA_Project](https://github.com/ayoubbelmaati/PMA_Project) ; connecteur Jira d'[aipm-rag](https://github.com/eniolaomotee/aipm-rag) ; étapes du rétroplanning de Mêtis |
+| Étapes pour mener le projet | **3. Gestion de projet**, rubriques **Plan** (synthèse, 5 actions, 16 sous-tâches), **Charte** (assemblée par le code) et **WBS** (phases et lots tirés de la base de connaissances) | Mêtis |
+| Outils de l'équipe | **3. Gestion de projet**, rubrique **Outils** : Jira, Slack (webhook `AIPM_SLACK_WEBHOOK`, point d'avancement), Google Agenda (fichier .ics et liens par jalon, sans compte Google) | Mêtis |
 | Q&R | **Assistant** flottant (bouton « Une question ? » en bas à droite, sur toutes les pages) : le bon agent répond avec ses sources | Mêtis (RAG BM25, sources officielles) |
-| Gestion des risques | **1. Cahier des charges**, rubrique **Risques** : risques proposés d'après la fiche projet, probabilité × impact de 1 à 3, actions préventives et correctives, statuts | Barème et catégories de [PMA_Project](https://github.com/ayoubbelmaati/PMA_Project) |
+| Gestion des risques | **1. Démarrer un projet**, rubrique **Risques** : risques proposés d'après la fiche projet, probabilité × impact de 1 à 3, actions préventives et correctives, statuts | Barème et catégories de [PMA_Project](https://github.com/ayoubbelmaati/PMA_Project) |
 | Visualisation risques / données | **Tableau de bord** (admins seulement) : cartes chiffrées animées, activité sur 14 jours, anneaux de santé du projet, activité heure par heure, fil des dernières actions ; matrice des risques ; rapport Word | Tableau de bord d'[AIPM-ECE/AIPM](https://github.com/AIPM-ECE/AIPM) ; matrice et export Word de [PMA_Project](https://github.com/ayoubbelmaati/PMA_Project) | Graphiques de [PMA_Project](https://github.com/ayoubbelmaati/PMA_Project) |
 
 ## Français / English et dictée vocale
@@ -46,7 +46,7 @@ Tout tourne **sur le PC**, gratuitement : Python, Streamlit et le modèle Hermes
   (`data/lexique_en_fr.csv`) pour choisir l'agent, chercher dans les fiches et calculer la
   confiance ; Hermes reçoit la question d'origine et répond en anglais. Les fiches restent en
   français. Le plan déjà rédigé par l'étude garde la langue dans laquelle il a été écrit.
-- **Dictée** : bouton **Dicter** (micro) dans l'assistant et dans le chat du cahier des charges.
+- **Dictée** : bouton **Dicter** (micro) dans l'assistant et dans le chat de « Démarrer un projet ».
   Un clic pour parler, un 2e clic pour envoyer ; la question part automatiquement. La langue
   reconnue suit le bouton FR/EN. Fonctionne dans **Edge ou Chrome** (Web Speech API du
   navigateur) et demande l'autorisation du micro. La reconnaissance passe par le service vocal du
@@ -67,7 +67,7 @@ Tout tourne **sur le PC**, gratuitement : Python, Streamlit et le modèle Hermes
 
 - **Confiance** : sous chaque réponse, un badge (vert, orange, rouge) donne la part de la question couverte par les documents trouvés (mots pondérés par leur rareté). Sous **35 %** (`AIPM_SEUIL_CONFIANCE` dans `.env`), Mêtis ne fait pas appel au modèle : il dit qu'il n'a pas de réponse fiable et renvoie vers le tuteur. Les missions du bureau ne sont pas concernées.
 - **Glossaire ECE** : « c'est quoi un RACI ? » est reconnu, même sans autre mot-clé ; la définition et le modèle de l'école à utiliser (ex. `RAM_Template`) sont donnés au modèle et affichés dans « Glossaire ECE ». Pour ajouter un terme : une ligne dans `data/glossaire_ece.csv`.
-- **Documents du projet** (page *Mon projet*) : déposer un cahier des charges, un compte rendu ou une présentation (8 documents, 10 Mo chacun). Les agents les lisent en premier et les citent « importé par ton équipe ». Tout reste sur le PC.
+- **Documents du projet** (page *Démarrer un projet*, rubrique Documents) : déposer un cahier des charges, un compte rendu ou une présentation (8 documents, 10 Mo chacun). Les agents les lisent en premier et les citent « importé par ton équipe ». Tout reste sur le PC.
 
 Lancer les tests : `.venv\Scripts\python -m pytest -q tests`
 
@@ -154,9 +154,9 @@ Puis double-cliquer sur `lancer_agents.bat`.
 
 Le menu de gauche suit le projet étape par étape : une étape s'ouvre quand la précédente est faite (🔒 sinon).
 
-1. **Cahier des charges** : raconter son idée dans le chat (« une appli pour… avec 4 amis, sur 3 mois, 500 € »). Mêtis remplit la fiche et demande ce qui manque. Vérifier, puis **Enregistrer et passer à l'étude**. Les rubriques **Documents** et **Risques** complètent le cahier des charges.
-2. **Étude de faisabilité** : **Lancer l'étude**. Le Chef de projet confie le travail à 4 sous-chefs et 16 sous-tâches (environ 3 minutes), puis rend un verdict. *Non faisable* : **Réinitialiser** efface l'étude et renvoie au cahier des charges. *Faisable* : Mêtis prépare le Gantt et les risques de départ et ouvre l'étape 3.
-3. **Projet** : rubriques **Plan** (synthèse, 5 actions, un onglet par service, **Refaire**, **Plan en PDF**), **Charte**, **Gantt** (modifier dates, responsables, statuts), **WBS** et **Outils** (Jira, Slack, Google Agenda).
+1. **Démarrer un projet** : raconter son idée dans le chat (« une appli pour… avec 4 amis, sur 3 mois, 500 € »). Mêtis remplit la fiche et demande ce qui manque. Vérifier, puis **Enregistrer et passer à l'étude**. Les rubriques **Documents** et **Risques** complètent la fiche.
+2. **Étude de faisabilité** : **Lancer l'étude**. Le Chef de projet confie le travail à 4 sous-chefs et 16 sous-tâches (environ 3 minutes), puis rend un verdict. *Non faisable* : **Réinitialiser** efface l'étude et renvoie à la fiche projet. *Faisable* : Mêtis prépare le Gantt et les risques de départ et ouvre l'étape 3.
+3. **Gestion de projet** : rubriques **Plan** (synthèse, 5 actions, un onglet par service, **Refaire**, **Plan en PDF**), **Charte**, **Gantt** (modifier dates, responsables, statuts), **WBS** et **Outils** (Jira, Slack, Google Agenda).
 4. **Une question ?** (en bas à droite) : l'assistant s'ouvre sur toutes les pages ; le bon agent répond pour ce projet, avec ses sources. Les décisions dites (« on a choisi la SASU ») sont retenues.
 5. **Tableau de bord** (admins) : matrice des risques, risques par catégorie, avancement de l'équipe et du Gantt.
 

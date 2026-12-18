@@ -556,9 +556,9 @@ def verdict(synthese: str) -> str:
 
 
 # ------------------------------------------------------------------ parcours : une étape après l'autre
-# 0 : rien de décrit · 1 : cahier des charges écrit, étude à lancer · 2 : étude faite, verdict à trancher
+# 0 : rien de décrit · 1 : fiche projet écrite, étude à lancer · 2 : étude faite, verdict à trancher
 # · 3 : faisable, la gestion de projet est ouverte.
-ETAPES_PARCOURS = ("Accueil", "Cahier des charges", "Étude de faisabilité", "Projet")
+ETAPES_PARCOURS = ("Accueil", "Démarrer un projet", "Étude de faisabilité", "Gestion de projet")
 FAISABLES = ("faisable", "reserves")
 
 
