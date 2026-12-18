@@ -1435,7 +1435,7 @@ def cle_champ(nom: str) -> str:
 
 def liste(cle: str, valeur: str, zone=st) -> str:
     """Liste déroulante des choix connus + « Autre… » qui ouvre une zone de texte."""
-    libelle = dict((c, l) for c, l, _ in memoire.CHAMPS)[cle]
+    libelle = {c: l for c, l, _ in memoire.CHAMPS}[cle]
     options = memoire.CHOIX[cle]
     if cle in memoire.MULTIPLES:
         valeurs = [v.strip() for v in valeur.split(",") if v.strip()] if valeur else []
@@ -3529,7 +3529,7 @@ def _barre_equipe(mem_barre: dict) -> None:
     eteints = memoire.inactifs(mem_barre)
     coupees = memoire.taches_inactives(mem_barre)
     for agent in ordre("agents"):
-        initiales, couleur = STYLE[agent]
+        _initiales, couleur = STYLE[agent]
         cases_agent = [c for c in CASES if c["agent"] == agent]
         actives = [c for c in cases_agent if c["cle"] not in coupees]
         nb = sum(1 for c in actives if c["cle"] in mem_barre["tableau"])
