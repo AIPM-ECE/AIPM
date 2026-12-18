@@ -1143,11 +1143,7 @@ def _accueil_intro(mem: dict) -> None:
 # Présentation de Mêtis : 3 cartes courtes (icône Material, titre, texte), dans une grille CSS pour
 # qu'elles aient toujours la même taille sans couper le texte.
 PRESENTATION = [
-    (
-        "lightbulb",
-        "C'est quoi ?",
-        "Un AIPM (AI Project Manager) : la plateforme intelligente de gestion de projet.",
-    ),
+    ("lightbulb", "C'est quoi ?", "La plateforme intelligente de gestion de projet."),
     ("groups", "Pour qui ?", "Toute personne qui veut monter son projet."),
     ("smart_toy", "Comment ?", "5 agents IA étudient ton projet et te guident à chaque étape."),
 ]
