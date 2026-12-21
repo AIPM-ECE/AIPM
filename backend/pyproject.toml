@@ -6,7 +6,7 @@ requires-python = ">=3.12"
 dependencies = [
     "aipm-agents",
     "aipm-ingestion",
-    "fastapi>=0.115",
+    "fastapi>=0.168.3",
     "pyjwt[crypto]>=2.10",
     "python-multipart>=0.0.20",
     "uvicorn>=0.30",
